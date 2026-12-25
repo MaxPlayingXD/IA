@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .tokenizer import CharacterTokenizer, SPECIAL_TOKENS
+from .bpe_tokenizer import BPETokenizer, SPECIAL_TOKENS
 
 _SPECIAL_RE = re.compile("(" + "|".join(re.escape(t) for t in SPECIAL_TOKENS[1:]) + ")")
 
@@ -20,7 +20,7 @@ def read_corpus(path: str | Path) -> str:
     return text
 
 
-def _encode_conversation(document: str, tokenizer: CharacterTokenizer):
+def _encode_conversation(document: str, tokenizer: BPETokenizer):
     """Encode one role-tagged conversation and mark assistant body tokens only."""
     ids: list[int] = []
     response_mask: list[float] = []
@@ -58,7 +58,7 @@ def prepare_tokens(corpus_path: str | Path, tokenizer_path: str | Path, output_p
     val_indices = set(order[:val_count].tolist())
     train_documents = [doc for i, doc in enumerate(documents) if i not in val_indices]
     val_documents = [doc for i, doc in enumerate(documents) if i in val_indices]
-    tokenizer = CharacterTokenizer.fit(train_documents)
+    tokenizer = BPETokenizer.fit(train_documents, vocab_size=384)
 
     def encode_documents(items):
         encoded: list[int] = []
