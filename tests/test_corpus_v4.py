@@ -32,7 +32,7 @@ class CorpusV4Tests(unittest.TestCase):
             chats.write_text("\n".join(
                 f"<|user|>Hola, pregunta importante número {i}. ¿Puedes explicarme el tema con detalles? "
                 f"<|end|><|assistant|>{('Respuesta de prueba número ' + str(i) + '. ') * 8}<|end|>"
-                for i in range(20)), encoding="utf-8")
+                for i in range(100)), encoding="utf-8")
             report = prepare_v4(knowledge, chats, root / "tokenizer.json", root / "processed",
                                 sample_chars=3000, seed=3)
             self.assertEqual(report["knowledge_documents"], 100)
