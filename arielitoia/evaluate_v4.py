@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .corpus_v4 import get_masked_batch, load_array_pair
+from .corpus_v4 import get_masked_batch, load_array_pair, valid_window_starts
 from .model import ArielitoTransformer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,9 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 def score(model, data, batches, batch_size, seed):
     rng = np.random.default_rng(seed)
     tokens, mask = data
+    starts = valid_window_starts(mask, model.config.block_size)
     losses = []
     for _ in range(batches):
-        x, y, m = get_masked_batch(tokens, mask, batch_size, model.config.block_size, rng)
+        x, y, m = get_masked_batch(tokens, mask, batch_size, model.config.block_size, rng, starts)
         logits = model.forward(x)
         z = logits - logits.max(axis=-1, keepdims=True)
         log_probs = z - np.log(np.exp(z).sum(axis=-1, keepdims=True))
