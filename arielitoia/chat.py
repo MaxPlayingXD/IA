@@ -4,15 +4,15 @@ import argparse
 from pathlib import Path
 
 from .model import ArielitoTransformer
-from .tokenizer import CharacterTokenizer
+from .bpe_tokenizer import BPETokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
     parser = argparse.ArgumentParser(description="Chatea con ArielitoIA")
-    parser.add_argument("--checkpoint", default=str(ROOT / "checkpoints/v2/latest.npz"))
-    parser.add_argument("--tokenizer", default=str(ROOT / "tokenizer/v2_vocabulary.json"))
+    parser.add_argument("--checkpoint", default=str(ROOT / "checkpoints/v3/latest.npz"))
+    parser.add_argument("--tokenizer", default=str(ROOT / "tokenizer/v3_bpe.json"))
     parser.add_argument("--max-new-tokens", type=int, default=100)
     parser.add_argument("--temperature", type=float, default=0.65)
     parser.add_argument("--top-k", type=int, default=8)
@@ -21,10 +21,10 @@ def main():
     if not checkpoint.exists() or not tokenizer_path.exists():
         raise SystemExit("No encuentro el modelo v0.2. Entrena primero con python -m arielitoia.training.")
     model, step = ArielitoTransformer.load(checkpoint)
-    tokenizer = CharacterTokenizer.load(tokenizer_path)
+    tokenizer = BPETokenizer.load(tokenizer_path)
     if model.config.vocab_size != len(tokenizer.vocab):
         raise SystemExit("El vocabulario no coincide con el checkpoint")
-    print(f"ArielitoIA v0.2 — checkpoint paso {step}. Escribe /salir para terminar.")
+    print(f"ArielitoIA v0.3 — checkpoint paso {step}. Escribe /salir para terminar.")
     print("Modelo experimental: respuestas breves y posiblemente imperfectas.")
     while True:
         try:
