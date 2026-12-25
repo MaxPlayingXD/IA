@@ -5,6 +5,7 @@ import argparse
 import json
 import math
 import time
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -51,6 +52,7 @@ def parse_args():
     p.add_argument("--knowledge", default=str(ROOT / "data/raw/v4_corpus.jsonl"))
     p.add_argument("--conversations", default=str(ROOT / "data/raw/conversations_v5_train.txt"))
     p.add_argument("--validation-conversations", default=str(ROOT / "data/raw/conversations_v5_validation.txt"))
+    p.add_argument("--multiturn-conversations", default=str(ROOT / "data/raw/conversations_v5_multiturn.txt"))
     p.add_argument("--data-dir", default=str(ROOT / "data/processed_v5"))
     p.add_argument("--tokenizer", default=str(ROOT / "tokenizer/v5_bpe.json"))
     p.add_argument("--checkpoint-dir", default=str(ROOT / "checkpoints/v5"))
@@ -64,7 +66,19 @@ def main():
         raise SystemExit("Los pasos, lotes y frecuencias deben ser mayores que cero.")
     if args.vocab_size < 260:
         raise SystemExit("El vocabulario debe ser al menos 260 para cubrir UTF-8.")
-    report = prepare_v4(args.knowledge, args.conversations, args.tokenizer,
+    conversation_source = Path(args.conversations)
+    multiturn_source = Path(args.multiturn_conversations)
+    if multiturn_source.exists():
+        merged = Path(args.data_dir) / "conversations_v5_merged.txt"
+        merged.parent.mkdir(parents=True, exist_ok=True)
+        with merged.open("w", encoding="utf-8") as out:
+            for source in (conversation_source, multiturn_source):
+                with source.open(encoding="utf-8") as inp:
+                    shutil.copyfileobj(inp, out)
+                    out.write("\n")
+        conversation_source = merged
+        print(f"Corpus multi-turno añadido: {multiturn_source}")
+    report = prepare_v4(args.knowledge, conversation_source, args.tokenizer,
                         args.data_dir, vocab_size=args.vocab_size,
                         sample_chars=args.sample_chars, seed=args.seed,
                         validation_conversations_path=args.validation_conversations)
