@@ -12,3 +12,5 @@ tokenizer/v4_bpe.json
 data/raw/books/
 data/raw/v4_corpus.jsonl
 data/processed/v4_dataset_report.json
+data/raw/wikipedia/
+data/raw/wikisource/
