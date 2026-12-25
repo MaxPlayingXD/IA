@@ -23,3 +23,4 @@ data/raw/sft_spanish_50k/
 data/raw/conversations_v5_*.txt
 data/raw/conversations_v5_manifest.json
 data/memory_v5.txt
+data/raw/conversations_v5_multiturn_manifest.json
