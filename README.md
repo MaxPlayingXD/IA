@@ -24,7 +24,8 @@ No carga pesos preentrenados ni llama a APIs de modelos externos. El Transformer
 pkg update && pkg upgrade -y
 pkg install python python-numpy git -y
 cd ~/IA
-git pull origin v0.4
+git fetch origin
+git switch v0.4 || git switch -c v0.4 --track origin/v0.4
 python -m unittest discover -s tests -v
 ```
 
