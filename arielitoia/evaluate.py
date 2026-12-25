@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description="Evalúa la pérdida de respuestas de ArielitoIA")
-    parser.add_argument("--checkpoint", default=str(ROOT / "checkpoints/v2/latest.npz"))
-    parser.add_argument("--tokens", default=str(ROOT / "data/processed/v2_validation_tokens.npy"))
-    parser.add_argument("--mask", default=str(ROOT / "data/processed/v2_validation_mask.npy"))
+    parser.add_argument("--checkpoint", default=str(ROOT / "checkpoints/v3/latest.npz"))
+    parser.add_argument("--tokens", default=str(ROOT / "data/processed/v3_validation_tokens.npy"))
+    parser.add_argument("--mask", default=str(ROOT / "data/processed/v3_validation_mask.npy"))
     parser.add_argument("--batches", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=4)
     args = parser.parse_args()
