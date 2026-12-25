@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+checkpoints/*.npz
+training_log.jsonl
+data/processed/*.npy
