@@ -66,6 +66,14 @@ python -m arielitoia.training_v5 --steps 20 --batch-size 1 --eval-every 10
 
 Los checkpoints se guardan en checkpoints/v5/. Se entrena desde pesos aleatorios; no se reutiliza el checkpoint v0.4.
 
+Si Termux se cierra o necesitas continuar más tarde, reanuda desde el último checkpoint guardado (la última evaluación completada):
+
+```bash
+python -m arielitoia.training_v5 --steps 2500 --batch-size 1 --eval-every 100 --resume checkpoints/v5/latest.npz
+```
+
+El checkpoint conserva también los estados del optimizador AdamW. El número de pasos indicado es el total objetivo, no pasos adicionales.
+
 ## Evaluación y chat
 
 ```bash
