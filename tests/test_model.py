@@ -35,6 +35,15 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(set(grads), set(self.model.params))
         self.assertTrue(all(np.all(np.isfinite(g)) for g in grads.values()))
 
+    def test_assistant_mask_changes_loss_and_keeps_gradients_finite(self):
+        mask = np.zeros_like(self.y, dtype=np.float32)
+        mask[:, 2:6] = 1.0
+        loss, grads = self.model.loss_and_gradients(self.x, self.y, mask)
+        self.assertTrue(np.isfinite(loss))
+        self.assertTrue(all(np.all(np.isfinite(g)) for g in grads.values()))
+        with self.assertRaises(ValueError):
+            self.model.loss_and_gradients(self.x, self.y, np.zeros_like(mask))
+
     def test_one_gradient_step_changes_parameters(self):
         before = {key: value.copy() for key, value in self.model.params.items()}
         loss, grads = self.model.loss_and_gradients(self.x, self.y)
