@@ -30,25 +30,21 @@ def clean_text(text):
 
 
 def chunks(text, limit=1800):
-    paragraphs = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", text)]
-    current = ""
-    for paragraph in paragraphs:
-        if len(paragraph) < 100:
-            continue
-        while len(paragraph) > limit:
-            cut = paragraph.rfind(". ", 0, limit)
-            if cut < limit // 2:
-                cut = limit
-            piece = paragraph[:cut].strip()
-            if len(piece) >= 100:
-                yield piece
-            paragraph = paragraph[cut:].strip()
-        if len(current) + len(paragraph) > limit and current:
-            yield current
-            current = ""
-        current = (current + " " + paragraph).strip()
-    if len(current) >= 100:
-        yield current
+    # Las fuentes pueden traer cada frase o cada línea en un párrafo separado.
+    # Normalizamos todo el espacio y cortamos por frases para no descartar libros enteros.
+    normalized = re.sub(r"\s+", " ", text).strip()
+    while len(normalized) > limit:
+        cut = normalized.rfind(". ", 0, limit)
+        if cut < limit // 2:
+            cut = normalized.rfind(" ", 0, limit)
+        if cut < limit // 2:
+            cut = limit
+        piece = normalized[:cut].strip()
+        if len(piece) >= 100:
+            yield piece
+        normalized = normalized[cut:].strip()
+    if len(normalized) >= 100:
+        yield normalized
 
 
 def gutenberg(book_id, title, language, out_dir, max_chars):
@@ -73,10 +69,12 @@ def gutenberg(book_id, title, language, out_dir, max_chars):
     target = out_dir / f"gutenberg_{book_id}.txt"
     target.write_text(text, encoding="utf-8")
     license_note = "Project Gutenberg License; public domain in the United States; verify local copyright status."
+    pieces = list(chunks(text))
+    print(f"  Project Gutenberg: {len(text):,} caracteres, {len(pieces)} fragmentos.")
     return [{"id": f"pg-{book_id}-{i}", "kind": "knowledge", "lang": language,
              "title": title, "source": "Project Gutenberg", "source_url": source_url,
              "license": license_note, "text": piece}
-            for i, piece in enumerate(chunks(text))]
+            for i, piece in enumerate(pieces)]
 
 
 def wikimedia_random(host, count, max_chars, source_name, prefix, license_note):
@@ -89,6 +87,7 @@ def wikimedia_random(host, count, max_chars, source_name, prefix, license_note):
     payload = json.loads(fetch(url).decode("utf-8"))
     pages = payload.get("query", {}).get("pages", [])
     docs = []
+    print(f"  {source_name}: API devolvió {len(pages)} páginas.")
     text_dir = RAW / ("wikipedia" if prefix == "wiki" else "wikisource")
     text_dir.mkdir(parents=True, exist_ok=True)
     for page in pages:
@@ -103,6 +102,7 @@ def wikimedia_random(host, count, max_chars, source_name, prefix, license_note):
                          "lang": "es", "title": title, "source": source_name,
                          "source_url": page_url, "license": license_note, "text": piece})
         time.sleep(0.15)
+    print(f"  {source_name}: {len(docs)} fragmentos válidos.")
     return docs
 
 
@@ -141,8 +141,13 @@ def main():
     if args.wikisource_pages:
         print(f"Descargando hasta {args.wikisource_pages} textos de Wikisource en español...")
         docs += wikisource_es(args.wikisource_pages, min(args.max_chars_per_source, 18000))
+    print(f"Total reunido: {len(docs)} fragmentos.")
     if len(docs) < 10:
-        raise SystemExit("Se obtuvieron muy pocos documentos; revisa la conexión e inténtalo otra vez.")
+        raise SystemExit(
+            "Se obtuvieron menos de 10 fragmentos. Revisa los conteos anteriores: "
+            "si Gutenberg descargó muchos caracteres pero 0 fragmentos, informa del problema; "
+            "si las APIs devolvieron 0 páginas, puede ser un bloqueo de red o de Wikimedia."
+        )
     manifest = RAW / "v4_corpus.jsonl"
     with manifest.open("w", encoding="utf-8") as f:
         for doc in docs:
