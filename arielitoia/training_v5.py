@@ -56,6 +56,7 @@ def parse_args():
     p.add_argument("--data-dir", default=str(ROOT / "data/processed_v5"))
     p.add_argument("--tokenizer", default=str(ROOT / "tokenizer/v5_bpe.json"))
     p.add_argument("--checkpoint-dir", default=str(ROOT / "checkpoints/v5"))
+    p.add_argument("--resume", default=None, help="Reanuda desde un checkpoint latest.npz compatible.")
     p.add_argument("--prepare-only", action="store_true")
     return p.parse_args()
 
@@ -99,8 +100,35 @@ def main():
                       clip_norm=1.0, weight_decay=0.01)
     ckpt_dir = Path(args.checkpoint_dir)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
-    rng = np.random.default_rng(args.seed + 1)
+    start_step = 0
+    if args.resume:
+        resume_path = Path(args.resume)
+        if not resume_path.exists():
+            raise SystemExit(f"No existe el checkpoint para reanudar: {resume_path}")
+        model, start_step = ArielitoTransformer.load(resume_path)
+        if model.config.to_dict() != config.to_dict():
+            raise SystemExit("El checkpoint no coincide con la arquitectura/tokenizador v0.5 actual.")
+        with np.load(resume_path, allow_pickle=False) as archive:
+            if "__opt__step_count" not in archive:
+                raise SystemExit("El checkpoint no contiene estado AdamW; no se puede reanudar con seguridad.")
+            optimizer.step_count = int(archive["__opt__step_count"])
+            for name in optimizer.m:
+                m_key, v_key = "__opt__m." + name, "__opt__v." + name
+                if m_key not in archive or v_key not in archive:
+                    raise SystemExit(f"Falta estado AdamW para {name}; checkpoint incompleto.")
+                optimizer.m[name] = archive[m_key].astype(np.float32, copy=True)
+                optimizer.v[name] = archive[v_key].astype(np.float32, copy=True)
+        print(f"Reanudando desde paso {start_step}: {resume_path}")
+    rng = np.random.default_rng(args.seed + 1 + start_step)
     best, stale = float("inf"), 0
+    if args.resume and (ckpt_dir / "best.npz").exists():
+        best_model, _ = ArielitoTransformer.load(ckpt_dir / "best.npz")
+        best_k = evaluate_domain(best_model, data["knowledge_val"], valid["knowledge_val"],
+                                 args.batch_size, args.eval_batches, 18000)
+        best_c = evaluate_domain(best_model, data["chat_val"], valid["chat_val"],
+                                 args.batch_size, args.eval_batches, 19000)
+        best = 0.5 * (best_k + best_c)
+        print(f"Mejor validación previa conservada: {best:.4f}")
     started = time.time()
     log = ckpt_dir / "training_log.jsonl"
     print(f"Parámetros: {model.parameter_count():,}")
@@ -109,7 +137,7 @@ def main():
     print("Entrenamiento desde pesos aleatorios; 50% conocimiento y 50% conversación.")
     print("En Android el entrenamiento será sensiblemente más lento que v0.4.")
 
-    for step in range(1, args.steps + 1):
+    for step in range(start_step + 1, args.steps + 1):
         if step <= args.warmup_steps:
             lr_scale = step / max(1, args.warmup_steps)
         else:
@@ -130,10 +158,10 @@ def main():
             combined = 0.5 * (know_val + chat_val)
             if combined < best - 0.003:
                 best, stale = combined, 0
-                model.save(ckpt_dir / "best.npz", step=step)
+                model.save(ckpt_dir / "best.npz", step=step, optimizer_state=optimizer.state_dict())
             else:
                 stale += 1
-            model.save(ckpt_dir / "latest.npz", step=step)
+            model.save(ckpt_dir / "latest.npz", step=step, optimizer_state=optimizer.state_dict())
             elapsed = time.time() - started
             print(f"paso {step:5d} | train-{domain} {train_loss:.4f} | "
                   f"val-conocimiento {know_val:.4f} | val-chat {chat_val:.4f} | "
