@@ -26,7 +26,7 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--corpus", default=str(ROOT / "data/raw/conversations.txt"))
-    parser.add_argument("--checkpoint-dir", default=str(ROOT / "checkpoints/v2"))
+    parser.add_argument("--checkpoint-dir", default=str(ROOT / "checkpoints/v3"))
     return parser.parse_args()
 
 
@@ -49,13 +49,13 @@ def main():
         raise SystemExit("steps, batch-size, save-every y eval-every deben ser mayores que cero")
     checkpoint_dir = Path(args.checkpoint_dir)
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    tokenizer_path = ROOT / "tokenizer/v2_vocabulary.json"
-    tokens_path = ROOT / "data/processed/v2_tokens.npy"
-    mask_path = ROOT / "data/processed/v2_response_mask.npy"
-    val_tokens_path = ROOT / "data/processed/v2_validation_tokens.npy"
-    val_mask_path = ROOT / "data/processed/v2_validation_mask.npy"
+    tokenizer_path = ROOT / "tokenizer/v3_bpe.json"
+    tokens_path = ROOT / "data/processed/v3_tokens.npy"
+    mask_path = ROOT / "data/processed/v3_response_mask.npy"
+    val_tokens_path = ROOT / "data/processed/v3_validation_tokens.npy"
+    val_mask_path = ROOT / "data/processed/v3_validation_mask.npy"
 
-    print("ArielitoIA v0.2 — entrenamiento desde cero")
+    print("ArielitoIA v0.3 — entrenamiento desde cero con BPE")
     print("Pesos aleatorios; sin modelos preentrenados ni APIs externas.")
     tokenizer, token_count, val_token_count = prepare_tokens(
         args.corpus, tokenizer_path, tokens_path, val_tokens_path, mask_path, val_mask_path
@@ -116,7 +116,7 @@ def main():
             print(f"Checkpoint guardado: {latest}")
 
     print("Entrenamiento finalizado.")
-    print("Prueba: python -m arielitoia.chat --checkpoint checkpoints/v2/latest.npz --tokenizer tokenizer/v2_vocabulary.json")
+    print("Prueba: python -m arielitoia.chat --checkpoint checkpoints/v3/latest.npz --tokenizer tokenizer/v3_bpe.json")
 
 
 if __name__ == "__main__":
