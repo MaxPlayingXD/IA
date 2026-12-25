@@ -6,7 +6,7 @@ Modelo de lenguaje experimental entrenado desde cero con Python y NumPy. No usa 
 
 ## v0.5: qué cambia
 
-- Arquitectura phone-small: 4 capas, 4 cabezas, dimensión 128 y contexto 256.
+- Arquitectura phone-small: 4 capas, 8 cabezas, dimensión 128 y contexto 256.
 - Vocabulario BPE de 512 tokens por defecto.
 - Corpus conversacional SFT-General-Spanish-50K: hasta 50.413 registros sintéticos originales en español, con splits train/validation/test separados.
 - Solo train se usa para entrenar; el split test se conserva para evaluación externa.
@@ -106,7 +106,7 @@ No se deben incorporar conversaciones privadas, datos personales ni publicacione
 
 ## Limitaciones
 
-El modelo sigue siendo pequeño comparado con modelos modernos. 4 capas, 4 cabezas y 128 dimensiones son una mejora experimental, no una equivalencia con un LLM grande. El corpus sintético puede contener patrones repetitivos o errores. La arquitectura NumPy de referencia prioriza transparencia y aprendizaje, no velocidad de producción.
+El modelo sigue siendo pequeño comparado con modelos modernos. 4 capas, 8 cabezas y 128 dimensiones son una mejora experimental, no una equivalencia con un LLM grande. El corpus sintético puede contener patrones repetitivos o errores. La arquitectura NumPy de referencia prioriza transparencia y aprendizaje, no velocidad de producción.
 
 ## Desarrollo anterior
 
