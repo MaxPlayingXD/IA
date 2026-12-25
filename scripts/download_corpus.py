@@ -89,11 +89,14 @@ def wikimedia_random(host, count, max_chars, source_name, prefix, license_note):
     payload = json.loads(fetch(url).decode("utf-8"))
     pages = payload.get("query", {}).get("pages", [])
     docs = []
+    text_dir = RAW / ("wikipedia" if prefix == "wiki" else "wikisource")
+    text_dir.mkdir(parents=True, exist_ok=True)
     for page in pages:
         title = page.get("title", "")
         text = clean_text(page.get("extract", ""))[:max_chars]
         if len(text) < 300 or "puede referirse a" in text[:500].lower():
             continue
+        (text_dir / f"{prefix}_{page.get('pageid')}.txt").write_text(text, encoding="utf-8")
         page_url = f"https://{host}/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
         for i, piece in enumerate(chunks(text)):
             docs.append({"id": f"{prefix}-{page.get('pageid')}-{i}", "kind": "knowledge",
