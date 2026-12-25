@@ -42,7 +42,7 @@ class BPETokenizer:
             raise ValueError("vocab_size debe ser al menos 260 para cubrir UTF-8")
         sequences = []
         for text in texts:
-            clean = re.sub(r"<\\|(user|assistant|end|unk)\\|>", "", text)
+            clean = re.sub(r"<\|(user|assistant|end|unk)\|>", "", text)
             raw = clean.encode("utf-8")
             sequences.append([BASE_OFFSET + byte for byte in raw])
         merges: list[tuple[int, int]] = []
