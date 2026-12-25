@@ -160,21 +160,39 @@ class ArielitoTransformer:
             return logits, {"ids": ids, "blocks": block_caches, "final_ln_cache": final_ln_cache, "final_norm": final_norm, "hidden_final": x}
         return logits
 
-    def loss_and_gradients(self, token_ids: Array, targets: Array):
+    def loss_and_gradients(self, token_ids: Array, targets: Array, loss_mask: Array | None = None):
+        """Cross-entropy next-token loss; optionally train only selected target positions.
+
+        loss_mask is 1 for assistant response characters and 0 for user prompts,
+        role markers and padding/boundary tokens.
+        """
         logits, cache = self.forward(token_ids, with_cache=True)
         targets = np.asarray(targets, dtype=np.int64)
         if targets.shape != logits.shape[:2]:
             raise ValueError("targets debe tener forma [batch, time]")
         batch, time, vocab = logits.shape
+        if loss_mask is None:
+            weights = np.ones((batch, time), dtype=np.float32)
+        else:
+            weights = np.asarray(loss_mask, dtype=np.float32)
+            if weights.shape != (batch, time):
+                raise ValueError("loss_mask debe tener forma [batch, time]")
+            if np.any(weights < 0) or not np.all(np.isfinite(weights)):
+                raise ValueError("loss_mask debe contener pesos finitos no negativos")
+        weight_sum = float(weights.sum())
+        if weight_sum <= 0:
+            raise ValueError("El lote no contiene posiciones objetivo para entrenar")
         probs = _softmax(logits, axis=-1)
         flat_probs = probs.reshape(-1, vocab)
         flat_targets = targets.reshape(-1)
         selected = flat_probs[np.arange(flat_targets.size), flat_targets]
-        loss = float(-np.log(np.maximum(selected, 1e-12)).mean())
+        token_losses = -np.log(np.maximum(selected, 1e-12)).reshape(batch, time)
+        loss = float(np.sum(token_losses * weights) / weight_sum)
 
         dlogits = flat_probs.copy()
         dlogits[np.arange(flat_targets.size), flat_targets] -= 1.0
-        dlogits = dlogits.reshape(batch, time, vocab) / (batch * time)
+        dlogits = dlogits.reshape(batch, time, vocab)
+        dlogits *= (weights / weight_sum)[..., None]
 
         p = self.params
         grads = {name: np.zeros_like(value) for name, value in p.items()}
