@@ -29,6 +29,11 @@ class BPETokenizerTests(unittest.TestCase):
                 self.assertEqual(loaded.encode(sample), tokenizer.encode(sample))
                 self.assertEqual(loaded.decode(loaded.encode(sample)), sample)
 
+    def test_special_markers_round_trip(self):
+        tokenizer = BPETokenizer.fit(["hola", "adiós"], vocab_size=300)
+        text = "<|user|>hola<|assistant|>¡Hola!<|end|>"
+        self.assertEqual(tokenizer.decode(tokenizer.encode(text), skip_special=False), text)
+
     def test_special_ids_are_reserved(self):
         tokenizer = BPETokenizer.fit(["hola mundo"], vocab_size=300)
         self.assertEqual((tokenizer.unk_id, tokenizer.user_id, tokenizer.assistant_id, tokenizer.end_id), (0, 1, 2, 3))
