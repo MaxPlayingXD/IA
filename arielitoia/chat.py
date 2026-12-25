@@ -19,7 +19,7 @@ def main():
     args = parser.parse_args()
     checkpoint, tokenizer_path = Path(args.checkpoint), Path(args.tokenizer)
     if not checkpoint.exists() or not tokenizer_path.exists():
-        raise SystemExit("No encuentro el modelo v0.2. Entrena primero con python -m arielitoia.training.")
+        raise SystemExit("No encuentro el modelo v0.3. Entrena primero con python -m arielitoia.training.")
     model, step = ArielitoTransformer.load(checkpoint)
     tokenizer = BPETokenizer.load(tokenizer_path)
     if model.config.vocab_size != len(tokenizer.vocab):
