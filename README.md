@@ -1,120 +1,95 @@
 # ArielitoIA 🧠
 
-**Un modelo de lenguaje experimental entrenado desde cero, directamente desde Android/Termux.**
+**Modelo de lenguaje experimental entrenado desde cero, directamente desde Android/Termux.**
 
-ArielitoIA no llama a una API de IA y no carga pesos de modelos preentrenados. La arquitectura Transformer decoder-only, la inicialización aleatoria, la atención causal, la función de pérdida, la retropropagación y AdamW están implementados en este repositorio usando operaciones NumPy.
+No carga pesos preentrenados ni llama a APIs de otros modelos. El Transformer, la retropropagación y AdamW están implementados en este repositorio con Python y NumPy. El tokenizador BPE aprende sus fusiones directamente del corpus del proyecto.
 
-> **Estado:** prototipo educativo v0.2. El primer objetivo es demostrar un ciclo real de entrenamiento e inferencia, no competir con asistentes grandes. Con el pequeño corpus incluido, las respuestas pueden ser repetitivas o incoherentes.
+> **Estado:** v0.3 experimental. El objetivo actual es aprender ingeniería de modelos de lenguaje y mejorar progresivamente la generación de español. No se promete todavía una conversación general coherente.
 
-## Qué incluye
+## Novedades de v0.3
 
-- Transformer decoder-only causal con embeddings, positional embeddings, multi-head self-attention, MLP GELU, LayerNorm y conexiones residuales.
-- Retropropagación explícita implementada con NumPy.
-- Inicialización aleatoria de todos los pesos: no hay pesos preentrenados.
-- Tokenizador de caracteres propio con marcadores `<|user|>`, `<|assistant|>` y `<|end|>`.
-- Entrenador con AdamW, clipping de gradientes y checkpoints.
-- En v0.2, la pérdida se calcula solo sobre el texto de respuesta del asistente; los mensajes del usuario aportan contexto, pero no son objetivos de generación.
-- Generación autoregresiva y chat local por terminal.
-- Pruebas unitarias de formas, gradientes, actualización de parámetros y guardado/carga.
+- Tokenizador Byte-Level BPE propio: parte de los 256 bytes UTF-8 y aprende subpalabras frecuentes.
+- Los marcadores `<|user|>`, `<|assistant|>` y `<|end|>` son tokens especiales reales.
+- Contexto del perfil tiny ampliado a 128 tokens.
+- Pérdida calculada solamente sobre las respuestas del asistente.
+- Checkpoints y datos v3 separados de los experimentos anteriores.
+- Pruebas para Unicode, BPE, marcadores especiales y pipeline de datos.
 
-## 1. Preparar Termux
-
-En Termux ejecuta:
+## Preparar Termux
 
 ```bash
 pkg update && pkg upgrade -y
 pkg install python python-numpy git -y
 ```
 
-Clona el proyecto:
+Si ya tienes el repositorio:
 
 ```bash
-git clone https://github.com/MaxPlayingXD/IA.git
-cd IA
-```
-
-Comprueba el teléfono y NumPy:
-
-```bash
-python scripts/diagnose.py
-```
-
-Si NumPy no se puede importar, en Termux instala el paquete del repositorio (`pkg install python-numpy`). Se evita depender de PyTorch, cuya instalación nativa puede ser complicada en Android.
-
-## 2. Ejecutar pruebas
-
-```bash
+cd ~/IA
+git pull origin main
 python -m unittest discover -s tests -v
 ```
 
-Las pruebas verifican la implementación matemática básica, no demuestran que el modelo ya tenga habilidades conversacionales.
-
-## 3. Entrenar desde cero
-
-Entrenamiento inicial conservador para teléfono:
+## Entrenar v0.3 desde cero
 
 ```bash
-python -m arielitoia.training --steps 1500 --batch-size 2 --preset tiny
+python -m arielitoia.training --steps 3000 --batch-size 2 --preset tiny --save-every 100 --eval-every 50
 ```
 
-Perfil mayor (solo si el teléfono tiene RAM, almacenamiento y refrigeración suficientes):
+El entrenamiento crea automáticamente:
+
+- `tokenizer/v3_bpe.json`: fusiones aprendidas por BPE.
+- `data/processed/v3_*.npy`: tokens y máscaras de entrenamiento/validación.
+- `checkpoints/v3/latest.npz`: pesos actuales.
+- `checkpoints/v3/step-XXXXXX.npz`: snapshots periódicos.
+- `checkpoints/v3/training_log.jsonl`: métricas del entrenamiento.
+
+Los archivos derivados y checkpoints no se suben a Git.
+
+## Hablar con ArielitoIA
 
 ```bash
-python -m arielitoia.training --steps 500 --batch-size 2 --preset small
+python -m arielitoia.chat
 ```
 
-El perfil `tiny` usa 2 capas, 4 cabezas, dimensión 64 y contexto 96. El perfil `small` usa 4 capas, 4 cabezas, dimensión 128 y contexto 128. Se empieza en `tiny` para medir primero el rendimiento y el consumo real del dispositivo.
-
-Se crean:
-
-- `tokenizer/v2_vocabulary.json`: vocabulario aprendido de los textos suministrados.
-- `data/processed/tokens.npy`: corpus tokenizado.
-- `checkpoints/v2/latest.npz`: pesos del modelo v0.2 entrenado.
-- `checkpoints/step-XXXXXX.npz`: checkpoint por etapa.
-- `training_log.jsonl`: pérdida y norma de gradientes.
-
-Los checkpoints y datos derivados están excluidos de Git para no subir archivos pesados. El preparador separa conversaciones de entrenamiento y validación de forma reproducible.
-
-Para continuar desde el último checkpoint (con estado nuevo del optimizador en esta versión):
+Para evaluar:
 
 ```bash
-python -m arielitoia.training --steps 500 --resume
+python -m arielitoia.evaluate --batches 30
 ```
 
-## 4. Conversar con ArielitoIA
+## Estructura del proyecto
 
-Después de entrenar:
+Consulta [ARCHITECTURE.md](ARCHITECTURE.md) para conocer el recorrido completo desde el corpus hasta la generación de respuestas.
 
-```bash
-python -m arielitoia.chat --checkpoint checkpoints/v2/latest.npz --tokenizer tokenizer/v2_vocabulary.json
-```
+- `data/raw/`: conversaciones originales.
+- `data/processed/`: corpus convertido a IDs y máscaras.
+- `arielitoia/bpe_tokenizer.py`: tokenizador BPE propio.
+- `arielitoia/tokenizer.py`: tokenizador de caracteres de v0.1/v0.2.
+- `arielitoia/data.py`: preparación del dataset y lotes.
+- `arielitoia/config.py`: dimensiones del Transformer.
+- `arielitoia/model.py`: red neuronal, atención causal y retropropagación.
+- `arielitoia/optimizer.py`: optimizador AdamW.
+- `arielitoia/training.py`: bucle de entrenamiento.
+- `arielitoia/evaluate.py`: evaluación.
+- `arielitoia/chat.py`: chat por terminal.
+- `tests/`: pruebas automáticas.
+- `checkpoints/`: pesos aprendidos localmente.
 
-Escribe mensajes y termina con `/salir`.
+## Limitaciones reales
 
-## 5. Evaluar
+El corpus incluido contiene solo 91 conversaciones y aproximadamente 13 KB de texto. BPE ayuda a representar palabras y fragmentos con menos tokens, pero no crea conocimiento ni ejemplos nuevos. El modelo sigue siendo pequeño y puede responder de forma incoherente. Para mejorar de verdad necesitamos ampliar y revisar el corpus, evitar fugas entre entrenamiento y validación, medir ejemplos que no haya visto y aumentar la capacidad de cómputo gradualmente.
 
-```bash
-python -m arielitoia.evaluate --batches 20
-```
+El perfil tiny usa 2 capas, 4 cabezas, dimensión 64 y contexto 128. Si el teléfono se calienta demasiado, detén el entrenamiento y deja que se enfríe.
 
-Compara la pérdida de validación a lo largo de diferentes experimentos. El checkpoint v0.2 se guarda en una carpeta separada para no sobrescribir el experimento v0.1. En esta versión el optimizador AdamW se reinicia al reanudar; guardar su estado completo queda pendiente.
-
-## Arquitectura y limitaciones
-
-La versión 0.2 conserva un tokenizador de caracteres propio: cada carácter individual es un token, y los marcadores de rol son tokens especiales. Es simple y permite construir el sistema sin vocabularios externos, pero consume más contexto que un tokenizador subword.
-
-El corpus incluido es pequeño y sirve como semilla técnica para validar el entrenamiento. No contiene suficiente información para aprender conocimiento general ni razonamiento amplio. Para mejorar el modelo hará falta un conjunto de datos mucho mayor, con licencia adecuada, limpieza y evaluación.
-
-El entrenamiento en un móvil puede ser lento. Empieza con pocos pasos (`--steps 20`) para medir tiempos y temperatura. Mantén el teléfono ventilado y evita dejarlo entrenando si se calienta demasiado. No hay garantía de que el modelo pequeño pueda producir respuestas útiles al primer intento.
-
-## Principios del proyecto
+## Principios
 
 1. Ningún peso preentrenado.
 2. Ninguna API de modelos externos.
-3. Los ejemplos de entrenamiento deben ser verificables y con licencia compatible.
-4. No se afirmará que el modelo aprendió algo sin revisar métricas y ejemplos generados.
-5. Cada cambio importante se probará antes de guardarse.
+3. Los datos deben tener origen y licencia compatibles.
+4. No confundimos bajar la pérdida con aprender a conversar.
+5. Probamos los cambios antes de considerarlos terminados.
 
 ## Licencia
 
-Código bajo MIT. Los ejemplos iniciales de `data/raw/conversations.txt` son un corpus pequeño escrito para este proyecto.
+Código bajo MIT. El corpus inicial fue escrito para este proyecto.
