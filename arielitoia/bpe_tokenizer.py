@@ -7,6 +7,7 @@ subpalabras frecuentes del corpus.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Iterable
@@ -41,7 +42,8 @@ class BPETokenizer:
             raise ValueError("vocab_size debe ser al menos 260 para cubrir UTF-8")
         sequences = []
         for text in texts:
-            raw = text.encode("utf-8")
+            clean = re.sub(r"<\\|(user|assistant|end|unk)\\|>", "", text)
+            raw = clean.encode("utf-8")
             sequences.append([BASE_OFFSET + byte for byte in raw])
         merges: list[tuple[int, int]] = []
         next_id = BASE_OFFSET + BASE_SIZE
