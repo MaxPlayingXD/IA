@@ -2,94 +2,101 @@
 
 **Modelo de lenguaje experimental entrenado desde cero, directamente desde Android/Termux.**
 
-No carga pesos preentrenados ni llama a APIs de otros modelos. El Transformer, la retropropagación y AdamW están implementados en este repositorio con Python y NumPy. El tokenizador BPE aprende sus fusiones directamente del corpus del proyecto.
+No carga pesos preentrenados ni llama a APIs de modelos externos. El Transformer, la retropropagación y AdamW están implementados en este repositorio con Python y NumPy. El tokenizador BPE aprende sus fusiones directamente del corpus del proyecto.
 
-> **Estado:** v0.3 experimental. El objetivo actual es aprender ingeniería de modelos de lenguaje y mejorar progresivamente la generación de español. No se promete todavía una conversación general coherente.
+> **Estado:** v0.4 experimental. Esta versión incorpora un corpus mixto, evaluación separada por dominio y selección del mejor checkpoint. No se promete todavía conversación general coherente.
 
-## Novedades de v0.3
+## v0.4: corpus más amplio y entrenamiento equilibrado
 
-- Tokenizador Byte-Level BPE propio: parte de los 256 bytes UTF-8 y aprende subpalabras frecuentes.
-- Los marcadores `<|user|>`, `<|assistant|>` y `<|end|>` son tokens especiales reales.
-- Contexto del perfil tiny ampliado a 128 tokens.
-- Pérdida calculada solamente sobre las respuestas del asistente.
-- Checkpoints y datos v3 separados de los experimentos anteriores.
-- Pruebas para Unicode, BPE, marcadores especiales y pipeline de datos.
+- Conocimiento: textos en español de Project Gutenberg y artículos de Wikipedia en español.
+- Literatura opcional en inglés: Shakespeare, activando `--include-shakespeare`. Se mantiene opcional para no desplazar el español.
+- Conversaciones propias: se conservan como conjunto separado.
+- División de entrenamiento/validación por documentos, no por ventanas solapadas.
+- BPE ajustado solo con datos de entrenamiento y muestras equilibradas de conocimiento/conversación.
+- La mitad de los pasos entrena conocimiento y la otra mitad conversaciones.
+- Métricas separadas para validación de conocimiento y conversación.
+- AdamW con warmup, decaimiento coseno, clipping de gradiente y parada temprana.
+- Guarda `best.npz` según la media de las dos pérdidas de validación.
 
 ## Preparar Termux
 
 ```bash
 pkg update && pkg upgrade -y
 pkg install python python-numpy git -y
-```
-
-Si ya tienes el repositorio:
-
-```bash
 cd ~/IA
-git pull origin main
+git pull origin v0.4
 python -m unittest discover -s tests -v
 ```
 
-## Entrenar v0.3 desde cero
+## Descargar corpus
 
 ```bash
-python -m arielitoia.training --steps 3000 --batch-size 2 --preset tiny --save-every 100 --eval-every 50
+python scripts/download_corpus.py
 ```
 
-El entrenamiento crea automáticamente:
+Esto descarga Don Quijote en español y hasta 30 artículos aleatorios de Wikipedia en español. Los textos quedan en `data/raw/books/` y el manifiesto de fragmentos en `data/raw/v4_corpus.jsonl`.
 
-- `tokenizer/v3_bpe.json`: fusiones aprendidas por BPE.
-- `data/processed/v3_*.npy`: tokens y máscaras de entrenamiento/validación.
-- `checkpoints/v3/latest.npz`: pesos actuales.
-- `checkpoints/v3/step-XXXXXX.npz`: snapshots periódicos.
-- `checkpoints/v3/training_log.jsonl`: métricas del entrenamiento.
-
-Los archivos derivados y checkpoints no se suben a Git.
-
-## Hablar con ArielitoIA
+Para añadir Shakespeare en inglés:
 
 ```bash
-python -m arielitoia.chat
+python scripts/download_corpus.py --include-shakespeare
 ```
 
-Para evaluar:
+Puedes controlar la cantidad de artículos:
 
 ```bash
-python -m arielitoia.evaluate --batches 30
+python scripts/download_corpus.py --wikipedia-pages 50
 ```
 
-## Estructura del proyecto
+**Licencias:** los registros conservan título, URL y licencia. Wikipedia en español usa CC BY-SA 4.0 y requiere atribución y compartir igual. Project Gutenberg identifica el estado de dominio público para Estados Unidos; comprueba la legislación del país donde se use el corpus. Shakespeare es opcional porque el texto está en inglés. No descargamos obras modernas con derechos reservados.
 
-Consulta [ARCHITECTURE.md](ARCHITECTURE.md) para conocer el recorrido completo desde el corpus hasta la generación de respuestas.
+## Preparar y entrenar v0.4
 
-- `data/raw/`: conversaciones originales.
-- `data/processed/`: corpus convertido a IDs y máscaras.
-- `arielitoia/bpe_tokenizer.py`: tokenizador BPE propio.
-- `arielitoia/tokenizer.py`: tokenizador de caracteres de v0.1/v0.2.
-- `arielitoia/data.py`: preparación del dataset y lotes.
-- `arielitoia/config.py`: dimensiones del Transformer.
-- `arielitoia/model.py`: red neuronal, atención causal y retropropagación.
-- `arielitoia/optimizer.py`: optimizador AdamW.
-- `arielitoia/training.py`: bucle de entrenamiento.
-- `arielitoia/evaluate.py`: evaluación.
-- `arielitoia/chat.py`: chat por terminal.
-- `tests/`: pruebas automáticas.
-- `checkpoints/`: pesos aprendidos localmente.
+Primero puedes preparar los datos sin entrenar:
 
-## Limitaciones reales
+```bash
+python -m arielitoia.training_v4 --prepare-only
+```
 
-El corpus incluido contiene solo 91 conversaciones y aproximadamente 13 KB de texto. BPE ayuda a representar palabras y fragmentos con menos tokens, pero no crea conocimiento ni ejemplos nuevos. El modelo sigue siendo pequeño y puede responder de forma incoherente. Para mejorar de verdad necesitamos ampliar y revisar el corpus, evitar fugas entre entrenamiento y validación, medir ejemplos que no haya visto y aumentar la capacidad de cómputo gradualmente.
+Entrenamiento recomendado inicial para teléfono:
 
-El perfil tiny usa 2 capas, 4 cabezas, dimensión 64 y contexto 128. Si el teléfono se calienta demasiado, detén el entrenamiento y deja que se enfríe.
+```bash
+python -m arielitoia.training_v4 --steps 2000 --batch-size 1 --eval-every 100
+```
+
+Si el teléfono se calienta, detén el proceso y deja que se enfríe. El entrenamiento empieza desde pesos aleatorios: no reutiliza ni mezcla los checkpoints v0.3.
+
+Archivos principales:
+- `tokenizer/v4_bpe.json`: BPE aprendido en el corpus de entrenamiento.
+- `data/processed/v4_*_tokens.npy`: cuatro conjuntos separados.
+- `data/processed/v4_dataset_report.json`: tamaños y objetivos de cada split.
+- `checkpoints/v4/best.npz`: mejor checkpoint por validación.
+- `checkpoints/v4/latest.npz`: checkpoint más reciente.
+- `checkpoints/v4/training_log.jsonl`: historial de métricas.
+
+## Evaluar y conversar
+
+```bash
+python -m arielitoia.evaluate_v4 --batches 30
+python -m arielitoia.chat_v4
+```
+
+La evaluación muestra pérdida de conocimiento, pérdida conversacional y su media. No compares directamente esas cifras con la pérdida de v0.3: cambió el corpus y el objetivo.
+
+## Arquitectura y límites
+
+El perfil de teléfono se mantiene deliberadamente pequeño: 2 capas, 4 cabezas, dimensión 64 y contexto 128. La mejora principal de v0.4 es el corpus y el proceso de entrenamiento, no un salto mágico de capacidad. Un corpus más grande no convierte automáticamente un modelo pequeño en un asistente inteligente; hacen falta ejemplos conversacionales, evaluación y capacidad suficiente.
+
+Los textos clásicos pueden tener lenguaje antiguo; Wikipedia es principalmente expositiva. Para hablar de forma natural, la calidad y diversidad de conversaciones siguen siendo esenciales.
 
 ## Principios
 
 1. Ningún peso preentrenado.
 2. Ninguna API de modelos externos.
-3. Los datos deben tener origen y licencia compatibles.
-4. No confundimos bajar la pérdida con aprender a conversar.
-5. Probamos los cambios antes de considerarlos terminados.
+3. Fuentes y licencias documentadas.
+4. Validación separada de entrenamiento.
+5. No confundimos bajar la pérdida con aprender a conversar.
 
 ## Licencia
 
-Código bajo MIT. El corpus inicial fue escrito para este proyecto.
+Código bajo MIT. Los textos descargados conservan sus licencias y atribuciones de origen.
