@@ -33,4 +33,4 @@ class ModelConfig:
     @classmethod
     def phone_small(cls, vocab_size: int):
         """Perfil experimental mayor; requiere más RAM y tiempo."""
-        return cls(vocab_size=vocab_size, block_size=256, n_layer=4, n_head=4, n_embd=128)
+        return cls(vocab_size=vocab_size, block_size=256, n_layer=4, n_head=8, n_embd=128)
