@@ -35,7 +35,7 @@ python -m unittest discover -s tests -v
 python scripts/download_corpus.py
 ```
 
-Esto descarga Don Quijote en español y hasta 30 artículos aleatorios de Wikipedia en español. Los textos quedan en `data/raw/books/` y el manifiesto de fragmentos en `data/raw/v4_corpus.jsonl`.
+Esto descarga Don Quijote en español, hasta 30 artículos de Wikipedia y hasta 20 textos de Wikisource en español. Los textos quedan en `data/raw/books/` y el manifiesto de fragmentos en `data/raw/v4_corpus.jsonl`.
 
 Para añadir Shakespeare en inglés:
 
@@ -43,10 +43,10 @@ Para añadir Shakespeare en inglés:
 python scripts/download_corpus.py --include-shakespeare
 ```
 
-Puedes controlar la cantidad de artículos:
+Puedes controlar la cantidad de artículos y textos literarios:
 
 ```bash
-python scripts/download_corpus.py --wikipedia-pages 50
+python scripts/download_corpus.py --wikipedia-pages 50 --wikisource-pages 30
 ```
 
 **Licencias:** los registros conservan título, URL y licencia. Wikipedia en español usa CC BY-SA 4.0 y requiere atribución y compartir igual. Project Gutenberg identifica el estado de dominio público para Estados Unidos; comprueba la legislación del país donde se use el corpus. Shakespeare es opcional porque el texto está en inglés. No descargamos obras modernas con derechos reservados.
