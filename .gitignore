@@ -14,3 +14,12 @@ data/raw/v4_corpus.jsonl
 data/processed/v4_dataset_report.json
 data/raw/wikipedia/
 data/raw/wikisource/
+
+# ArielitoIA v0.5 local corpora, checkpoints and user memory
+checkpoints/v5/
+tokenizer/v5_bpe.json
+data/processed_v5/
+data/raw/sft_spanish_50k/
+data/raw/conversations_v5_*.txt
+data/raw/conversations_v5_manifest.json
+data/memory_v5.txt
