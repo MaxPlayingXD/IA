@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from scripts.download_conversations_v5 import normalize_record
+from scripts.download_multiturn_soc_v5 import normalize as normalize_soc
 from arielitoia.corpus_v4 import prepare_v4
 
 
@@ -49,6 +50,20 @@ class ConversationV5Tests(unittest.TestCase):
             self.assertEqual(report["conversation_validation_documents"], 20)
             self.assertEqual(report["conversation_validation_source"], str(validation))
             self.assertGreater(report["splits"]["chat_val"]["loss_targets"], 0)
+
+    def test_soc_import_keeps_multi_turn_order(self):
+        row = {"chat_parts": [
+            {"sender": "persona-a", "messages": {"es": ["Hola.", "¿Cómo estás?"]}},
+            {"sender": "persona-b", "messages": {"es": ["Muy bien, gracias."]}},
+            {"sender": "persona-a", "messages": {"es": ["Me alegro."]}},
+            {"sender": "persona-b", "messages": {"es": ["¿Qué hacemos hoy?"]}},
+        ]}
+        text = normalize_soc(row)
+        self.assertIsNotNone(text)
+        self.assertEqual(text.count("<|user|>"), 2)
+        self.assertEqual(text.count("<|assistant|>"), 2)
+        self.assertLess(text.index("Hola."), text.index("Muy bien"))
+        self.assertLess(text.index("Me alegro"), text.index("¿Qué hacemos"))
 
     def test_rejects_incomplete_conversation(self):
         self.assertIsNone(normalize_record({"messages": [
