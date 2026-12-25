@@ -34,6 +34,14 @@ Fuente: [SFT-General-Spanish-50K](https://huggingface.co/datasets/OysterCoreAI/S
 
 El corpus de conocimiento v0.4 también debe estar descargado en data/raw/v4_corpus.jsonl.
 
+### Añadir conversaciones multi-turno (recomendado)
+
+```bash
+python scripts/download_multiturn_soc_v5.py
+```
+
+Este recurso añade hasta 1.181 diálogos multi-turno sintéticos en español. Está publicado bajo CC BY 4.0. Las conversaciones proceden de personajes ficticios y fueron traducidas al español; sirven como complemento de contexto, no como sustituto de conversaciones reales. Si el archivo existe, training_v5.py lo mezcla automáticamente con el split train principal. Fuente y atribución: [SOC-2508-MULTI](https://huggingface.co/datasets/marcodsn/SOC-2508-MULTI).
+
 ## Preparar el dataset v0.5
 
 ```bash
@@ -80,6 +88,7 @@ El evaluador calcula pérdida en el split test reservado. También hay que proba
 ## Fuentes investigadas y decisión de uso
 
 - SFT-General-Spanish-50K: 50.413 ejemplos declarados, licencia CC BY 4.0; integrado en v0.5.
+- SOC-2508-MULTI: 1.181 diálogos multi-turno sintéticos en español, licencia CC BY 4.0; integración opcional mediante script.
 - Maria Silvia v1: corpus centrado en español cubano, licencia CC0, pero el repositorio solicita aceptar condiciones y compartir datos de cuenta antes de descargar. No se descarga automáticamente; cada usuario debe revisar y aceptar sus condiciones.
 - esCorpiusDialog: corpus multilingüe con millones de estructuras de diálogo y partes de Reddit/foros, pero las partes de foros están deshidratadas: se publican IDs y estructura, no texto ni nombres de usuario. Reconstruir texto exige respetar los términos de cada plataforma.
 - Corpus español de Reddit de 2019: se localizó una colección anunciada con más de dos millones de conversaciones, pero no se confirmó una licencia clara que autorice redistribución y entrenamiento. No se integra hasta verificar derechos.
