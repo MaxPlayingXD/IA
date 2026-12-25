@@ -86,7 +86,7 @@ def _encode_docs(docs, tokenizer, conversations=False):
     return np.asarray(all_ids, dtype=dtype), np.asarray(all_masks, dtype=np.float32)
 
 
-def prepare_v4(knowledge_path, conversations_path, tokenizer_path, output_dir, vocab_size=384, sample_chars=120000, seed=2026):
+def prepare_v4(knowledge_path, conversations_path, tokenizer_path, output_dir, vocab_size=384, sample_chars=120000, seed=2026, validation_conversations_path=None):
     knowledge = load_jsonl(knowledge_path)
     chats = load_conversations(conversations_path)
     if len(knowledge) < 10:
@@ -101,7 +101,11 @@ def prepare_v4(knowledge_path, conversations_path, tokenizer_path, output_dir, v
                 [x for i, x in enumerate(items) if i in val_set])
 
     know_train, know_val = split(knowledge)
-    chat_train, chat_val = split(chats)
+    if validation_conversations_path:
+        chat_train = chats
+        chat_val = load_conversations(validation_conversations_path)
+    else:
+        chat_train, chat_val = split(chats)
 
     half = max(1, sample_chars // 2)
     sample = []
@@ -135,6 +139,9 @@ def prepare_v4(knowledge_path, conversations_path, tokenizer_path, output_dir, v
         "version": "0.4",
         "knowledge_documents": len(knowledge),
         "conversation_documents": len(chats),
+        "conversation_train_documents": len(chat_train),
+        "conversation_validation_documents": len(chat_val),
+        "conversation_validation_source": str(validation_conversations_path) if validation_conversations_path else "internal_split",
         "tokenizer_vocab": len(tokenizer.vocab),
         "tokenizer_sample_chars_per_domain": half,
         "splits": {name: {"tokens": int(len(t)), "loss_targets": int(m.sum())}
