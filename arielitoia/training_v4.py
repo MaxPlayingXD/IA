@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .bpe_tokenizer import BPETokenizer
 from .config import ModelConfig
 from .corpus_v4 import get_masked_batch, load_array_pair, prepare_v4
 from .model import ArielitoTransformer
@@ -27,7 +28,7 @@ def loss_on_batch(model, x, y, mask):
     return float(-(chosen * mask).sum() / denom) if denom > 0 else float("nan")
 
 
-def evaluate_domain(model, data, name, batch_size, batches, seed):
+def evaluate_domain(model, data, batch_size, batches, seed):
     tokens, mask = data
     rng = np.random.default_rng(seed)
     values = []
@@ -68,7 +69,7 @@ def main():
 
     names = ("knowledge_train", "knowledge_val", "chat_train", "chat_val")
     data = {name: load_array_pair(args.data_dir, name) for name in names}
-    vocab_size = len(__import__("arielitoia.bpe_tokenizer", fromlist=["BPETokenizer"]).BPETokenizer.load(args.tokenizer).vocab)
+    vocab_size = len(BPETokenizer.load(args.tokenizer).vocab)
     config = ModelConfig.phone_tiny(vocab_size)
     model = ArielitoTransformer(config, seed=args.seed)
     optimizer = AdamW(model.params, learning_rate=args.learning_rate, clip_norm=1.0, weight_decay=0.01)
@@ -84,7 +85,6 @@ def main():
     print("AdamW, warmup + cosine decay, clipping=1.0, selección por validación y parada temprana.")
 
     for step in range(1, args.steps + 1):
-        progress = step / args.steps
         if step <= args.warmup_steps:
             lr_scale = step / max(1, args.warmup_steps)
         else:
@@ -98,8 +98,8 @@ def main():
         grad_norm = optimizer.step(model.params, grads)
 
         if step == 1 or step % args.eval_every == 0 or step == args.steps:
-            know_val = evaluate_domain(model, data["knowledge_val"], "knowledge", args.batch_size, args.eval_batches, 8000 + step)
-            chat_val = evaluate_domain(model, data["chat_val"], "chat", args.batch_size, args.eval_batches, 9000 + step)
+            know_val = evaluate_domain(model, data["knowledge_val"], args.batch_size, args.eval_batches, 8000 + step)
+            chat_val = evaluate_domain(model, data["chat_val"], args.batch_size, args.eval_batches, 9000 + step)
             combined = 0.5 * (know_val + chat_val)
             improved = combined < best - 0.005
             if improved:
