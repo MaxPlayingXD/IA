@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Entrena ArielitoIA v0.2 desde pesos aleatorios")
+    parser = argparse.ArgumentParser(description="Entrena ArielitoIA v0.3 desde pesos aleatorios")
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--preset", choices=["tiny", "small"], default="tiny")
@@ -71,7 +71,7 @@ def main():
         if model.config.to_dict() != config.to_dict():
             raise SystemExit("La configuración o el vocabulario cambió; inicia sin --resume.")
         start_step = previous_step
-        print(f"Checkpoint v0.2 restaurado en paso {start_step}.")
+        print(f"Checkpoint v0.3 restaurado en paso {start_step}.")
     else:
         model = ArielitoTransformer(config, seed=args.seed)
         start_step = 0
