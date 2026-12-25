@@ -50,6 +50,7 @@ def parse_args():
     p.add_argument("--sample-chars", type=int, default=160000)
     p.add_argument("--knowledge", default=str(ROOT / "data/raw/v4_corpus.jsonl"))
     p.add_argument("--conversations", default=str(ROOT / "data/raw/conversations_v5_train.txt"))
+    p.add_argument("--validation-conversations", default=str(ROOT / "data/raw/conversations_v5_validation.txt"))
     p.add_argument("--data-dir", default=str(ROOT / "data/processed_v5"))
     p.add_argument("--tokenizer", default=str(ROOT / "tokenizer/v5_bpe.json"))
     p.add_argument("--checkpoint-dir", default=str(ROOT / "checkpoints/v5"))
@@ -65,7 +66,8 @@ def main():
         raise SystemExit("El vocabulario debe ser al menos 260 para cubrir UTF-8.")
     report = prepare_v4(args.knowledge, args.conversations, args.tokenizer,
                         args.data_dir, vocab_size=args.vocab_size,
-                        sample_chars=args.sample_chars, seed=args.seed)
+                        sample_chars=args.sample_chars, seed=args.seed,
+                        validation_conversations_path=args.validation_conversations)
     report["version"] = "0.5"
     Path(args.data_dir, "v5_dataset_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
