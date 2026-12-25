@@ -35,7 +35,7 @@ python -m unittest discover -s tests -v
 python scripts/download_corpus.py
 ```
 
-Esto descarga Don Quijote en español, hasta 30 artículos de Wikipedia y hasta 20 textos de Wikisource en español. Los textos quedan en `data/raw/books/` y el manifiesto de fragmentos en `data/raw/v4_corpus.jsonl`.
+Esto descarga Don Quijote en español, hasta 30 artículos de Wikipedia y hasta 20 textos de Wikisource en español. Los TXT originales quedan en `data/raw/books/`, `data/raw/wikipedia/` y `data/raw/wikisource/`; el manifiesto listo para preparar el entrenamiento queda en `data/raw/v4_corpus.jsonl`.
 
 Para añadir Shakespeare en inglés:
 
