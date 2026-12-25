@@ -6,9 +6,17 @@ from pathlib import Path
 from scripts.download_conversations_v5 import normalize_record
 from scripts.download_multiturn_soc_v5 import normalize as normalize_soc
 from arielitoia.corpus_v4 import prepare_v4
+from arielitoia.config import ModelConfig
 
 
 class ConversationV5Tests(unittest.TestCase):
+    def test_phone_small_architecture_is_expanded(self):
+        config = ModelConfig.phone_small(512)
+        self.assertEqual(config.n_layer, 4)
+        self.assertEqual(config.n_head, 8)
+        self.assertEqual(config.n_embd, 128)
+        self.assertEqual(config.block_size, 256)
+
     def test_normalize_ignores_system_and_preserves_turn_order(self):
         record = {"messages": [
             {"role": "system", "content": "Instrucciones"},
