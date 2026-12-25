@@ -103,15 +103,18 @@ def prepare_v4(knowledge_path, conversations_path, tokenizer_path, output_dir, v
     know_train, know_val = split(knowledge)
     chat_train, chat_val = split(chats)
 
-    # El BPE se ajusta solo con entrenamiento y con una muestra acotada para Termux.
-    sample, used = [], 0
-    for doc in know_train + chat_train:
-        piece = doc["text"][:max(0, sample_chars - used)]
-        if piece:
-            sample.append(piece)
-            used += len(piece)
-        if used >= sample_chars:
-            break
+    # Ajusta BPE con muestras equilibradas; no deja fuera las conversaciones.
+    half = max(1, sample_chars // 2)
+    sample = []
+    for group in (know_train, chat_train):
+        used = 0
+        for doc in group:
+            piece = doc["text"][:max(0, half - used)]
+            if piece:
+                sample.append(piece)
+                used += len(piece)
+            if used >= half:
+                break
     tokenizer = BPETokenizer.fit(sample, vocab_size=vocab_size, min_frequency=2)
     tokenizer.save(tokenizer_path)
 
@@ -134,7 +137,7 @@ def prepare_v4(knowledge_path, conversations_path, tokenizer_path, output_dir, v
         "knowledge_documents": len(knowledge),
         "conversation_documents": len(chats),
         "tokenizer_vocab": len(tokenizer.vocab),
-        "tokenizer_sample_chars": used,
+        "tokenizer_sample_chars_per_domain": half,
         "splits": {name: {"tokens": int(len(t)), "loss_targets": int(m.sum())}
                    for name, (t, m) in arrays.items()},
     }
@@ -154,8 +157,8 @@ def load_array_pair(directory, name):
 def get_masked_batch(tokens, mask, batch_size, block_size, rng):
     max_start = len(tokens) - block_size - 1
     offsets = np.arange(block_size + 1)
-    # Evita lotes conversacionales sin ningún token de respuesta.
-    valid = np.flatnonzero(np.convolve(mask, np.ones(block_size, dtype=np.float32), mode="valid")[:max_start] > 0)
+    # La máscara corresponde a los objetivos y, por tanto, empieza en start+1.
+    valid = np.flatnonzero(np.convolve(mask[1:], np.ones(block_size, dtype=np.float32), mode="valid")[:max_start] > 0)
     if not len(valid):
         raise ValueError("No hay ventanas con objetivos de pérdida en este conjunto.")
     starts = rng.choice(valid, size=batch_size, replace=True)
