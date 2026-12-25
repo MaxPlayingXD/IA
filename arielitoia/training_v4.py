@@ -99,8 +99,8 @@ def main():
         grad_norm = optimizer.step(model.params, grads)
 
         if step == 1 or step % args.eval_every == 0 or step == args.steps:
-            know_val = evaluate_domain(model, data["knowledge_val"], valid["knowledge_val"], args.batch_size, args.eval_batches, 8000 + step)
-            chat_val = evaluate_domain(model, data["chat_val"], valid["chat_val"], args.batch_size, args.eval_batches, 9000 + step)
+            know_val = evaluate_domain(model, data["knowledge_val"], valid["knowledge_val"], args.batch_size, args.eval_batches, 8000)
+            chat_val = evaluate_domain(model, data["chat_val"], valid["chat_val"], args.batch_size, args.eval_batches, 9000)
             combined = 0.5 * (know_val + chat_val)
             improved = combined < best - 0.005
             if improved:
