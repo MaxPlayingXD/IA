@@ -79,13 +79,13 @@ def gutenberg(book_id, title, language, out_dir, max_chars):
             for i, piece in enumerate(chunks(text))]
 
 
-def wikipedia_es(count, max_chars):
+def wikimedia_random(host, count, max_chars, source_name, prefix, license_note):
     query = urllib.parse.urlencode({
         "action": "query", "generator": "random", "grnnamespace": 0,
         "grnlimit": min(count, 50), "prop": "extracts", "explaintext": 1,
         "exsectionformat": "plain", "format": "json", "formatversion": 2,
     })
-    url = "https://es.wikipedia.org/w/api.php?" + query
+    url = f"https://{host}/w/api.php?" + query
     payload = json.loads(fetch(url).decode("utf-8"))
     pages = payload.get("query", {}).get("pages", [])
     docs = []
@@ -94,24 +94,34 @@ def wikipedia_es(count, max_chars):
         text = clean_text(page.get("extract", ""))[:max_chars]
         if len(text) < 300 or "puede referirse a" in text[:500].lower():
             continue
-        page_url = "https://es.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
+        page_url = f"https://{host}/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
         for i, piece in enumerate(chunks(text)):
-            docs.append({"id": f"wiki-{page.get('pageid')}-{i}", "kind": "knowledge",
-                         "lang": "es", "title": title, "source": "Wikipedia en español",
-                         "source_url": page_url, "license": "CC BY-SA 4.0; atribución y compartir igual.",
-                         "text": piece})
+            docs.append({"id": f"{prefix}-{page.get('pageid')}-{i}", "kind": "knowledge",
+                         "lang": "es", "title": title, "source": source_name,
+                         "source_url": page_url, "license": license_note, "text": piece})
         time.sleep(0.15)
     return docs
+
+
+def wikipedia_es(count, max_chars):
+    return wikimedia_random("es.wikipedia.org", count, max_chars, "Wikipedia en español",
+                            "wiki", "CC BY-SA 4.0; atribución y compartir igual.")
+
+
+def wikisource_es(count, max_chars):
+    return wikimedia_random("es.wikisource.org", count, max_chars, "Wikisource en español",
+                            "wikisource", "CC BY-SA 4.0; los textos deben ser de dominio público o compatibles.")
 
 
 def main():
     p = argparse.ArgumentParser(description="Descarga corpus abierto para ArielitoIA v0.4")
     p.add_argument("--wikipedia-pages", type=int, default=30)
+    p.add_argument("--wikisource-pages", type=int, default=20)
     p.add_argument("--max-chars-per-source", type=int, default=500000)
     p.add_argument("--include-shakespeare", action="store_true",
                    help="Añade Shakespeare en inglés; no sustituye el corpus principal en español.")
     args = p.parse_args()
-    if args.wikipedia_pages < 0 or args.max_chars_per_source < 1000:
+    if args.wikipedia_pages < 0 or args.wikisource_pages < 0 or args.max_chars_per_source < 1000:
         raise SystemExit("Parámetros fuera de rango.")
     books_dir = RAW / "books"
     books_dir.mkdir(parents=True, exist_ok=True)
@@ -125,6 +135,9 @@ def main():
     if args.wikipedia_pages:
         print(f"Descargando hasta {args.wikipedia_pages} artículos de Wikipedia en español...")
         docs += wikipedia_es(args.wikipedia_pages, min(args.max_chars_per_source, 18000))
+    if args.wikisource_pages:
+        print(f"Descargando hasta {args.wikisource_pages} textos de Wikisource en español...")
+        docs += wikisource_es(args.wikisource_pages, min(args.max_chars_per_source, 18000))
     if len(docs) < 10:
         raise SystemExit("Se obtuvieron muy pocos documentos; revisa la conexión e inténtalo otra vez.")
     manifest = RAW / "v4_corpus.jsonl"
