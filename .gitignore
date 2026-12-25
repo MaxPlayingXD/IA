@@ -5,3 +5,10 @@ __pycache__/
 checkpoints/*.npz
 training_log.jsonl
 data/processed/*.npy
+
+# ArielitoIA v0.4: generated/downloaded assets stay local
+checkpoints/v4/
+tokenizer/v4_bpe.json
+data/raw/books/
+data/raw/v4_corpus.jsonl
+data/processed/v4_dataset_report.json
