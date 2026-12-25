@@ -103,7 +103,6 @@ def prepare_v4(knowledge_path, conversations_path, tokenizer_path, output_dir, v
     know_train, know_val = split(knowledge)
     chat_train, chat_val = split(chats)
 
-    # Ajusta BPE con muestras equilibradas; no deja fuera las conversaciones.
     half = max(1, sample_chars // 2)
     sample = []
     for group in (know_train, chat_train):
@@ -154,14 +153,25 @@ def load_array_pair(directory, name):
     return tokens, mask
 
 
-def get_masked_batch(tokens, mask, batch_size, block_size, rng):
-    max_start = len(tokens) - block_size - 1
-    offsets = np.arange(block_size + 1)
-    # La máscara corresponde a los objetivos y, por tanto, empieza en start+1.
-    valid = np.flatnonzero(np.convolve(mask[1:], np.ones(block_size, dtype=np.float32), mode="valid")[:max_start] > 0)
+def valid_window_starts(mask, block_size):
+    max_start = len(mask) - block_size - 1
+    if max_start <= 0:
+        raise ValueError("Dataset demasiado corto para el contexto del modelo.")
+    targets = np.asarray(mask[1:], dtype=np.float32)
+    cumulative = np.concatenate(([0.0], np.cumsum(targets, dtype=np.float64)))
+    sums = cumulative[block_size:] - cumulative[:-block_size]
+    valid = np.flatnonzero(sums[:max_start] > 0)
     if not len(valid):
         raise ValueError("No hay ventanas con objetivos de pérdida en este conjunto.")
-    starts = rng.choice(valid, size=batch_size, replace=True)
+    return valid
+
+
+def get_masked_batch(tokens, mask, batch_size, block_size, rng, valid_starts=None):
+    max_start = len(tokens) - block_size - 1
+    offsets = np.arange(block_size + 1)
+    if valid_starts is None:
+        valid_starts = valid_window_starts(mask, block_size)
+    starts = rng.choice(valid_starts, size=batch_size, replace=True)
     batch = tokens[starts[:, None] + offsets[None, :]]
     mb = mask[starts[:, None] + offsets[None, :]]
     return batch[:, :-1], batch[:, 1:], mb[:, 1:]
