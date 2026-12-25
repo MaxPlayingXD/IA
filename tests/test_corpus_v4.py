@@ -5,7 +5,11 @@ from pathlib import Path
 
 import numpy as np
 
-from arielitoia.corpus_v4 import get_masked_batch, prepare_v4
+from arielitoia.bpe_tokenizer import BPETokenizer
+from arielitoia.config import ModelConfig
+from arielitoia.corpus_v4 import get_masked_batch, load_array_pair, prepare_v4
+from arielitoia.model import ArielitoTransformer
+from arielitoia.optimizer import AdamW
 
 
 class CorpusV4Tests(unittest.TestCase):
@@ -39,6 +43,16 @@ class CorpusV4Tests(unittest.TestCase):
             self.assertEqual(report["conversation_documents"], 100)
             self.assertGreater(report["splits"]["chat_train"]["loss_targets"], 0)
             self.assertTrue((root / "processed/v4_knowledge_val_tokens.npy").exists())
+
+            tokenizer = BPETokenizer.load(root / "tokenizer.json")
+            model = ArielitoTransformer(ModelConfig.phone_tiny(len(tokenizer.vocab)), seed=9)
+            tokens, mask = load_array_pair(root / "processed", "chat_train")
+            x, y, target_mask = get_masked_batch(tokens, mask, 1, model.config.block_size,
+                                                  np.random.default_rng(10))
+            loss, gradients = model.loss_and_gradients(x, y, target_mask)
+            optimizer = AdamW(model.params, learning_rate=1e-4, clip_norm=1.0)
+            optimizer.step(model.params, gradients)
+            self.assertTrue(np.isfinite(loss))
 
 
 if __name__ == "__main__":
