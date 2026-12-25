@@ -61,7 +61,7 @@ def main():
         if lower.startswith("/guardar "):
             note = prompt[len("/guardar "):].strip()
             if note:
-                memory = (memory + "\n" + note).strip()[-1500:]
+                memory = (memory + "\n" + note).strip()[-600:]
                 memory_path.write_text(memory + "\n", encoding="utf-8")
                 print("Añadido a la memoria local.")
             continue
@@ -71,7 +71,7 @@ def main():
             prefix = tokenizer.encode(
                 "<|user|>Contexto persistente que el usuario pidió recordar: "
                 + memory + "<|end|><|assistant|>Entendido.<|end|>"
-            )
+            )[-max(16, model.config.block_size // 3):]
         turn = tokenizer.encode("<|user|>" + prompt + "<|end|><|assistant|>")
         available = max(8, model.config.block_size - len(prefix))
         context = (prefix + history + turn)[-model.config.block_size:]
