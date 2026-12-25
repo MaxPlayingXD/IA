@@ -11,7 +11,7 @@ import numpy as np
 
 from .bpe_tokenizer import BPETokenizer
 from .config import ModelConfig
-from .corpus_v4 import get_masked_batch, load_array_pair, prepare_v4
+from .corpus_v4 import get_masked_batch, load_array_pair, prepare_v4, valid_window_starts
 from .model import ArielitoTransformer
 from .optimizer import AdamW
 
@@ -28,12 +28,12 @@ def loss_on_batch(model, x, y, mask):
     return float(-(chosen * mask).sum() / denom) if denom > 0 else float("nan")
 
 
-def evaluate_domain(model, data, batch_size, batches, seed):
+def evaluate_domain(model, data, valid_starts, batch_size, batches, seed):
     tokens, mask = data
     rng = np.random.default_rng(seed)
     values = []
     for _ in range(batches):
-        x, y, m = get_masked_batch(tokens, mask, batch_size, model.config.block_size, rng)
+        x, y, m = get_masked_batch(tokens, mask, batch_size, model.config.block_size, rng, valid_starts)
         values.append(loss_on_batch(model, x, y, m))
     return float(np.mean(values))
 
@@ -69,6 +69,7 @@ def main():
 
     names = ("knowledge_train", "knowledge_val", "chat_train", "chat_val")
     data = {name: load_array_pair(args.data_dir, name) for name in names}
+    valid = {name: valid_window_starts(pair[1], 128) for name, pair in data.items()}
     vocab_size = len(BPETokenizer.load(args.tokenizer).vocab)
     config = ModelConfig.phone_tiny(vocab_size)
     model = ArielitoTransformer(config, seed=args.seed)
@@ -93,13 +94,13 @@ def main():
         optimizer.learning_rate = args.learning_rate * lr_scale
 
         domain = "knowledge" if rng.random() < 0.5 else "chat"
-        x, y, m = get_masked_batch(*data[domain + "_train"], args.batch_size, config.block_size, rng)
+        x, y, m = get_masked_batch(*data[domain + "_train"], args.batch_size, config.block_size, rng, valid[domain + "_train"])
         train_loss, grads = model.loss_and_gradients(x, y, m)
         grad_norm = optimizer.step(model.params, grads)
 
         if step == 1 or step % args.eval_every == 0 or step == args.steps:
-            know_val = evaluate_domain(model, data["knowledge_val"], args.batch_size, args.eval_batches, 8000 + step)
-            chat_val = evaluate_domain(model, data["chat_val"], args.batch_size, args.eval_batches, 9000 + step)
+            know_val = evaluate_domain(model, data["knowledge_val"], valid["knowledge_val"], args.batch_size, args.eval_batches, 8000 + step)
+            chat_val = evaluate_domain(model, data["chat_val"], valid["chat_val"], args.batch_size, args.eval_batches, 9000 + step)
             combined = 0.5 * (know_val + chat_val)
             improved = combined < best - 0.005
             if improved:
