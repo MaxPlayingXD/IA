@@ -1,103 +1,108 @@
 # ArielitoIA 🧠
 
-**Modelo de lenguaje experimental entrenado desde cero, directamente desde Android/Termux.**
+Modelo de lenguaje experimental entrenado desde cero con Python y NumPy. No usa pesos preentrenados ni APIs de modelos externos.
 
-No carga pesos preentrenados ni llama a APIs de modelos externos. El Transformer, la retropropagación y AdamW están implementados en este repositorio con Python y NumPy. El tokenizador BPE aprende sus fusiones directamente del corpus del proyecto.
+> Estado: v0.5 experimental. Se amplía la arquitectura y se incorpora un corpus de instrucciones en español con licencia declarada. Esto no garantiza conversación coherente: el entrenamiento real y la evaluación deben demostrarlo.
 
-> **Estado:** v0.4 experimental. Esta versión incorpora un corpus mixto, evaluación separada por dominio y selección del mejor checkpoint. No se promete todavía conversación general coherente.
+## v0.5: qué cambia
 
-## v0.4: corpus más amplio y entrenamiento equilibrado
+- Arquitectura phone-small: 4 capas, 4 cabezas, dimensión 128 y contexto 256.
+- Vocabulario BPE de 512 tokens por defecto.
+- Corpus conversacional SFT-General-Spanish-50K: hasta 50.413 registros sintéticos originales en español, con splits train/validation/test separados.
+- Solo train se usa para entrenar; el split test se conserva para evaluación externa.
+- Máscara de pérdida en respuestas del asistente.
+- Entrenamiento balanceado entre conocimiento y conversación.
+- Chat multi-turno: conserva contexto anterior dentro de la ventana de 256 tokens.
+- Memoria local explícita, controlada por el usuario con /guardar, /memoria y /olvidar.
+- Evaluador separado para el split test no utilizado durante el entrenamiento.
 
-- Conocimiento: textos en español de Project Gutenberg y artículos de Wikipedia en español.
-- Literatura opcional en inglés: Shakespeare, activando `--include-shakespeare`. Se mantiene opcional para no desplazar el español.
-- Conversaciones propias: se conservan como conjunto separado.
-- División de entrenamiento/validación por documentos, no por ventanas solapadas.
-- BPE ajustado solo con datos de entrenamiento y muestras equilibradas de conocimiento/conversación.
-- La mitad de los pasos entrena conocimiento y la otra mitad conversaciones.
-- Métricas separadas para validación de conocimiento y conversación.
-- AdamW con warmup, decaimiento coseno, clipping de gradiente y parada temprana.
-- Guarda `best.npz` según la media de las dos pérdidas de validación.
+## Descargar y preparar conversaciones
 
-## Preparar Termux
-
-```bash
-pkg update && pkg upgrade -y
-pkg install python python-numpy git -y
-cd ~/IA
-git fetch origin
-git switch v0.4 || git switch -c v0.4 --track origin/v0.4
-python -m unittest discover -s tests -v
-```
-
-## Descargar corpus
+Desde la raíz del repositorio:
 
 ```bash
-python scripts/download_corpus.py
+python scripts/download_conversations_v5.py
 ```
 
-Esto descarga Don Quijote en español, hasta 30 artículos de Wikipedia y hasta 20 textos de Wikisource en español. Los TXT originales quedan en `data/raw/books/`, `data/raw/wikipedia/` y `data/raw/wikisource/`; el manifiesto listo para preparar el entrenamiento queda en `data/raw/v4_corpus.jsonl`.
-
-Para añadir Shakespeare en inglés:
+El dataset completo ocupa aproximadamente 135 MB. El script descarga los tres splits, crea archivos de texto para el modelo y un manifiesto de atribución. Si ya existen los archivos descargados, los reutiliza. Para forzar una descarga nueva:
 
 ```bash
-python scripts/download_corpus.py --include-shakespeare
+python scripts/download_conversations_v5.py --force
 ```
 
-Puedes controlar la cantidad de artículos y textos literarios:
+Fuente: [SFT-General-Spanish-50K](https://huggingface.co/datasets/OysterCoreAI/SFT-General-Spanish-50K), licencia CC BY 4.0. Atribución: autores de SFT-General-Spanish-50K. Es un corpus sintético editorial, no conversaciones reales extraídas de Reddit o X. Revisa la tarjeta del dataset y conserva la atribución si redistribuyes derivados.
+
+El corpus de conocimiento v0.4 también debe estar descargado en data/raw/v4_corpus.jsonl.
+
+## Preparar el dataset v0.5
 
 ```bash
-python scripts/download_corpus.py --wikipedia-pages 50 --wikisource-pages 30
+python -m arielitoia.training_v5 --prepare-only
 ```
 
-**Licencias:** los registros conservan título, URL y licencia. Wikipedia en español usa CC BY-SA 4.0 y requiere atribución y compartir igual. Project Gutenberg identifica el estado de dominio público para Estados Unidos; comprueba la legislación del país donde se use el corpus. Shakespeare es opcional porque el texto está en inglés. No descargamos obras modernas con derechos reservados.
+Revisa data/processed_v5/v5_dataset_report.json. Comprueba especialmente que chat_train y chat_val tengan cientos de miles o millones de objetivos de pérdida y que los splits no estén vacíos.
 
-## Preparar y entrenar v0.4
+## Entrenar
 
-Primero puedes preparar los datos sin entrenar:
+Primera ejecución recomendada:
 
 ```bash
-python -m arielitoia.training_v4 --prepare-only
+python -m arielitoia.training_v5 --steps 2500 --batch-size 1 --eval-every 100
 ```
 
-Entrenamiento recomendado inicial para teléfono:
+La arquitectura será más lenta que v0.4, especialmente en Android. Haz una prueba corta primero si el teléfono se calienta o se queda sin memoria:
 
 ```bash
-python -m arielitoia.training_v4 --steps 2000 --batch-size 1 --eval-every 100
+python -m arielitoia.training_v5 --steps 20 --batch-size 1 --eval-every 10
 ```
 
-Si el teléfono se calienta, detén el proceso y deja que se enfríe. El entrenamiento empieza desde pesos aleatorios: no reutiliza ni mezcla los checkpoints v0.3.
+Los checkpoints se guardan en checkpoints/v5/. Se entrena desde pesos aleatorios; no se reutiliza el checkpoint v0.4.
 
-Archivos principales:
-- `tokenizer/v4_bpe.json`: BPE aprendido en el corpus de entrenamiento.
-- `data/processed/v4_*_tokens.npy`: cuatro conjuntos separados.
-- `data/processed/v4_dataset_report.json`: tamaños y objetivos de cada split.
-- `checkpoints/v4/best.npz`: mejor checkpoint por validación.
-- `checkpoints/v4/latest.npz`: checkpoint más reciente.
-- `checkpoints/v4/training_log.jsonl`: historial de métricas.
-
-## Evaluar y conversar
+## Evaluación y chat
 
 ```bash
-python -m arielitoia.evaluate_v4 --batches 30
-python -m arielitoia.chat_v4
+python -m arielitoia.evaluate_v5 --batches 50
+python -m arielitoia.chat_v5
 ```
 
-La evaluación muestra pérdida de conocimiento, pérdida conversacional y su media. No compares directamente esas cifras con la pérdida de v0.3: cambió el corpus y el objetivo.
+Comandos dentro del chat:
 
-## Arquitectura y límites
+- /guardar texto: añade una nota a la memoria local.
+- /memoria: muestra las notas guardadas.
+- /olvidar: borra la memoria local.
+- /reiniciar: limpia el historial de la sesión.
+- /salir: termina el chat.
 
-El perfil de teléfono se mantiene deliberadamente pequeño: 2 capas, 4 cabezas, dimensión 64 y contexto 128. La mejora principal de v0.4 es el corpus y el proceso de entrenamiento, no un salto mágico de capacidad. Un corpus más grande no convierte automáticamente un modelo pequeño en un asistente inteligente; hacen falta ejemplos conversacionales, evaluación y capacidad suficiente.
+La memoria es un archivo local que el programa vuelve a incluir como contexto; no es una memoria neuronal ni un sistema automático de recuperación semántica. El historial de conversación solo dura durante esa sesión.
 
-Los textos clásicos pueden tener lenguaje antiguo; Wikipedia es principalmente expositiva. Para hablar de forma natural, la calidad y diversidad de conversaciones siguen siendo esenciales.
+El evaluador calcula pérdida en el split test reservado. También hay que probar manualmente generación y coherencia: una pérdida menor no demuestra por sí sola que el modelo responda bien.
+
+## Fuentes investigadas y decisión de uso
+
+- SFT-General-Spanish-50K: 50.413 ejemplos declarados, licencia CC BY 4.0; integrado en v0.5.
+- Maria Silvia v1: corpus centrado en español cubano, licencia CC0, pero el repositorio solicita aceptar condiciones y compartir datos de cuenta antes de descargar. No se descarga automáticamente; cada usuario debe revisar y aceptar sus condiciones.
+- esCorpiusDialog: corpus multilingüe con millones de estructuras de diálogo y partes de Reddit/foros, pero las partes de foros están deshidratadas: se publican IDs y estructura, no texto ni nombres de usuario. Reconstruir texto exige respetar los términos de cada plataforma.
+- Corpus español de Reddit de 2019: se localizó una colección anunciada con más de dos millones de conversaciones, pero no se confirmó una licencia clara que autorice redistribución y entrenamiento. No se integra hasta verificar derechos.
+- Datos de X/Twitter: muchos conjuntos contienen solo IDs y exigen recuperar publicaciones mediante API y condiciones de la plataforma. No se hará scraping indiscriminado de conversaciones personales.
+
+No se deben incorporar conversaciones privadas, datos personales ni publicaciones cuyo permiso de uso no esté claro.
+
+## Limitaciones
+
+El modelo sigue siendo pequeño comparado con modelos modernos. 4 capas, 4 cabezas y 128 dimensiones son una mejora experimental, no una equivalencia con un LLM grande. El corpus sintético puede contener patrones repetitivos o errores. La arquitectura NumPy de referencia prioriza transparencia y aprendizaje, no velocidad de producción.
+
+## Desarrollo anterior
+
+La rama v0.4 conserva el modelo de 2 capas, 4 cabezas y dimensión 64, con su pipeline y checkpoints separados. La rama main no se modifica.
 
 ## Principios
 
-1. Ningún peso preentrenado.
-2. Ninguna API de modelos externos.
-3. Fuentes y licencias documentadas.
-4. Validación separada de entrenamiento.
-5. No confundimos bajar la pérdida con aprender a conversar.
+1. Sin pesos preentrenados.
+2. Sin APIs de modelos externos.
+3. Licencias y procedencia documentadas.
+4. Splits de evaluación que no entrenan.
+5. La coherencia se mide con ejemplos nuevos, no solo con pérdida de entrenamiento.
 
-## Licencia
+## Licencia del código
 
-Código bajo MIT. Los textos descargados conservan sus licencias y atribuciones de origen.
+Código del proyecto bajo MIT. Los datasets descargados conservan sus licencias originales y atribuciones.
