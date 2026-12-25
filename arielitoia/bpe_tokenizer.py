@@ -16,6 +16,7 @@ SPECIAL_TOKENS = ["<|unk|>", "<|user|>", "<|assistant|>", "<|end|>"]
 SPECIAL_TO_ID = {token: i for i, token in enumerate(SPECIAL_TOKENS)}
 BASE_OFFSET = len(SPECIAL_TOKENS)
 BASE_SIZE = 256
+_SPECIAL_RE = re.compile("(" + "|".join(re.escape(t) for t in SPECIAL_TOKENS[1:]) + ")")
 
 
 class BPETokenizer:
@@ -74,43 +75,58 @@ class BPETokenizer:
         return cls(merges)
 
     def encode(self, text: str) -> list[int]:
-        ids = [BASE_OFFSET + byte for byte in text.encode("utf-8")]
-        while len(ids) > 1:
-            best_rank = None
-            best_pair = None
-            for pair in zip(ids, ids[1:]):
-                rank = self.rank.get(pair)
-                if rank is not None and (best_rank is None or rank < best_rank):
-                    best_rank, best_pair = rank, pair
-            if best_pair is None:
-                break
-            merged_id = BASE_OFFSET + BASE_SIZE + best_rank
-            out = []
-            i = 0
-            while i < len(ids):
-                if i + 1 < len(ids) and (ids[i], ids[i + 1]) == best_pair:
-                    out.append(merged_id)
-                    i += 2
-                else:
-                    out.append(ids[i])
-                    i += 1
-            ids = out
-        return ids
+        result: list[int] = []
+        for part in _SPECIAL_RE.split(text):
+            if not part:
+                continue
+            if part in SPECIAL_TO_ID:
+                result.append(SPECIAL_TO_ID[part])
+                continue
+            ids = [BASE_OFFSET + byte for byte in part.encode("utf-8")]
+            while len(ids) > 1:
+                best_rank = None
+                best_pair = None
+                for pair in zip(ids, ids[1:]):
+                    rank = self.rank.get(pair)
+                    if rank is not None and (best_rank is None or rank < best_rank):
+                        best_rank, best_pair = rank, pair
+                if best_pair is None:
+                    break
+                merged_id = BASE_OFFSET + BASE_SIZE + best_rank
+                out = []
+                i = 0
+                while i < len(ids):
+                    if i + 1 < len(ids) and (ids[i], ids[i + 1]) == best_pair:
+                        out.append(merged_id)
+                        i += 2
+                    else:
+                        out.append(ids[i])
+                        i += 1
+                ids = out
+            result.extend(ids)
+        return result
 
     def decode(self, ids, skip_special: bool = True) -> str:
+        pieces: list[str] = []
         output = bytearray()
-        pieces = []
+
+        def flush():
+            if output:
+                pieces.append(output.decode("utf-8", errors="replace"))
+                output.clear()
+
         for raw_id in ids:
             token_id = int(raw_id)
             if token_id < 0 or token_id >= len(self.token_bytes):
                 continue
             if token_id < BASE_OFFSET:
+                flush()
                 if not skip_special:
                     pieces.append(SPECIAL_TOKENS[token_id])
-                continue
-            output.extend(self.token_bytes[token_id])
-        decoded = output.decode("utf-8", errors="replace")
-        return "".join(pieces) + decoded
+            else:
+                output.extend(self.token_bytes[token_id])
+        flush()
+        return "".join(pieces)
 
     def save(self, path: str | Path):
         path = Path(path)
