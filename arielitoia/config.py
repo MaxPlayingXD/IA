@@ -28,7 +28,7 @@ class ModelConfig:
     @classmethod
     def phone_tiny(cls, vocab_size: int):
         """Perfil inicial conservador para teléfonos Android."""
-        return cls(vocab_size=vocab_size, block_size=96, n_layer=2, n_head=4, n_embd=64)
+        return cls(vocab_size=vocab_size, block_size=128, n_layer=2, n_head=4, n_embd=64)
 
     @classmethod
     def phone_small(cls, vocab_size: int):
