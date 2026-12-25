@@ -26,16 +26,17 @@ class CorpusV4Tests(unittest.TestCase):
             knowledge = root / "knowledge.jsonl"
             chats = root / "conversations.txt"
             rows = []
-            for i in range(20):
-                rows.append({"id": str(i), "text": (f"Artículo de prueba número {i}. " * 20)})
+            for i in range(100):
+                rows.append({"id": str(i), "text": (f"Artículo de prueba número {i}. " * 40)})
             knowledge.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in rows), encoding="utf-8")
             chats.write_text("\n".join(
-                f"<|user|>Hola, pregunta {i}<|end|><|assistant|>Respuesta de prueba número {i}.<|end|>"
+                f"<|user|>Hola, pregunta importante número {i}. ¿Puedes explicarme el tema con detalles? "
+                f"<|end|><|assistant|>{('Respuesta de prueba número ' + str(i) + '. ') * 8}<|end|>"
                 for i in range(20)), encoding="utf-8")
             report = prepare_v4(knowledge, chats, root / "tokenizer.json", root / "processed",
                                 sample_chars=3000, seed=3)
-            self.assertEqual(report["knowledge_documents"], 20)
-            self.assertEqual(report["conversation_documents"], 20)
+            self.assertEqual(report["knowledge_documents"], 100)
+            self.assertEqual(report["conversation_documents"], 100)
             self.assertGreater(report["splits"]["chat_train"]["loss_targets"], 0)
             self.assertTrue((root / "processed/v4_knowledge_val_tokens.npy").exists())
 
