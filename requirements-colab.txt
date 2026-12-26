@@ -1,0 +1,3 @@
+# PyTorch se proporciona preinstalado en los runtimes de Google Colab.
+# Instala aquí solo dependencias adicionales si las necesitas.
+numpy>=1.24
