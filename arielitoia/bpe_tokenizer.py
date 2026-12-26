@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 from pathlib import Path
 from typing import Iterable
+
+import numpy as np
 
 SPECIAL_TOKENS = ["<|unk|>", "<|user|>", "<|assistant|>", "<|end|>"]
 SPECIAL_TO_ID = {token: i for i, token in enumerate(SPECIAL_TOKENS)}
 BASE_OFFSET = len(SPECIAL_TOKENS)
 BASE_SIZE = 256
 _SPECIAL_RE = re.compile("(" + "|".join(re.escape(t) for t in SPECIAL_TOKENS[1:]) + ")")
+_CLEAN_SPECIAL_RE = re.compile(r"<\\|(user|assistant|end|unk)\\|>")
 
 
 class BPETokenizer:
@@ -39,39 +41,65 @@ class BPETokenizer:
 
     @classmethod
     def fit(cls, texts: Iterable[str], vocab_size: int = 384, min_frequency: int = 2):
+        """Entrena BPE con conteo y reemplazo vectorizados mediante NumPy.
+
+        Mantiene la selección determinista del BPE anterior (frecuencia mayor;
+        desempate por par de IDs menor), pero evita millones de operaciones Python.
+        """
         if vocab_size < BASE_OFFSET + BASE_SIZE:
             raise ValueError("vocab_size debe ser al menos 260 para cubrir UTF-8")
+
         sequences = []
         for text in texts:
-            clean = re.sub(r"<\|(user|assistant|end|unk)\|>", "", text)
-            raw = clean.encode("utf-8")
-            sequences.append([BASE_OFFSET + byte for byte in raw])
+            clean = _CLEAN_SPECIAL_RE.sub("", text)
+            raw = np.frombuffer(clean.encode("utf-8"), dtype=np.uint8).astype(np.int32)
+            if raw.size:
+                sequences.append(raw + BASE_OFFSET)
+
         merges: list[tuple[int, int]] = []
         next_id = BASE_OFFSET + BASE_SIZE
+
         while next_id < vocab_size:
-            counts: Counter[tuple[int, int]] = Counter()
-            for seq in sequences:
-                counts.update(zip(seq, seq[1:]))
-            if not counts:
+            pair_chunks = [seq[:-1].astype(np.int64) * vocab_size + seq[1:]
+                           for seq in sequences if seq.size > 1]
+            if not pair_chunks:
                 break
-            best_pair, frequency = min(counts.items(), key=lambda item: (-item[1], item[0]))
-            if frequency < min_frequency:
+
+            pair_keys, frequencies = np.unique(
+                np.concatenate(pair_chunks), return_counts=True
+            )
+            highest = frequencies.max()
+            if highest < min_frequency:
                 break
-            merges.append(best_pair)
+            best_key = int(pair_keys[frequencies == highest][0])
+            left, right = divmod(best_key, vocab_size)
+            merges.append((left, right))
+
             replaced = []
             for seq in sequences:
-                out = []
-                i = 0
-                while i < len(seq):
-                    if i + 1 < len(seq) and (seq[i], seq[i + 1]) == best_pair:
-                        out.append(next_id)
-                        i += 2
-                    else:
-                        out.append(seq[i])
-                        i += 1
-                replaced.append(out)
+                if seq.size < 2:
+                    replaced.append(seq)
+                    continue
+                matches = (seq[:-1] == left) & (seq[1:] == right)
+                if not matches.any():
+                    replaced.append(seq)
+                    continue
+
+                # Selección codiciosa izquierda-a-derecha, igual que el BPE original.
+                selected = matches.copy()
+                for i in range(1, selected.size):
+                    if selected[i - 1]:
+                        selected[i] = False
+
+                starts = np.flatnonzero(selected)
+                keep = np.ones(seq.size, dtype=bool)
+                keep[starts + 1] = False
+                compact = seq[keep]
+                compact[starts - np.arange(starts.size)] = next_id
+                replaced.append(compact)
             sequences = replaced
             next_id += 1
+
         return cls(merges)
 
     def encode(self, text: str) -> list[int]:
