@@ -1,124 +1,87 @@
 # ArielitoIA 🧠
 
-Modelo de lenguaje experimental entrenado desde cero con Python y NumPy. No usa pesos preentrenados ni APIs de modelos externos.
+Modelo de lenguaje experimental entrenado desde cero. No utiliza pesos preentrenados ni APIs de modelos externos.
 
-> Estado: v0.5 experimental. Se amplía la arquitectura y se incorpora un corpus de instrucciones en español con licencia declarada. Esto no garantiza conversación coherente: el entrenamiento real y la evaluación deben demostrarlo.
+> v0.6 añade un backend PyTorch para aprovechar GPU NVIDIA en Google Colab. El entrenamiento real y la evaluación siguen siendo necesarios para determinar la calidad de sus respuestas.
 
-## v0.5: qué cambia
+## v0.6 — entrenamiento en Google Colab
 
-- Arquitectura phone-small: 4 capas, 8 cabezas, dimensión 128 y contexto 256.
-- Vocabulario BPE de 512 tokens por defecto.
-- Corpus conversacional SFT-General-Spanish-50K: hasta 50.413 registros sintéticos originales en español, con splits train/validation/test separados.
-- Solo train se usa para entrenar; el split test se conserva para evaluación externa.
-- Máscara de pérdida en respuestas del asistente.
-- Entrenamiento balanceado entre conocimiento y conversación.
-- Chat multi-turno: conserva contexto anterior dentro de la ventana de 256 tokens.
-- Memoria local explícita, controlada por el usuario con /guardar, /memoria y /olvidar.
-- Evaluador separado para el split test no utilizado durante el entrenamiento.
+**La forma recomendada de entrenar desde Android es abrir el cuaderno de Colab:**
 
-## Descargar y preparar conversaciones
+[![Abrir en Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/MaxPlayingXD/IA/blob/v0.6/colab/ArielitoIA_v06_GPU.ipynb)
 
-Desde la raíz del repositorio:
+También puedes [abrir el cuaderno en GitHub](colab/ArielitoIA_v06_GPU.ipynb).
 
-```bash
-python scripts/download_conversations_v5.py
+1. Abre el cuaderno con Google Colab e inicia sesión.
+2. En *Entorno de ejecución → Cambiar tipo de entorno de ejecución*, selecciona GPU.
+3. Ejecuta las celdas de arriba hacia abajo.
+4. Autoriza el acceso a Google Drive. Los corpus, tokenizador y checkpoints se guardan en `MyDrive/ArielitoIA-v06`.
+5. Si la sesión gratuita se interrumpe, vuelve a abrir el cuaderno y ejecuta las celdas. La celda de entrenamiento detecta `latest.pt` y reanuda desde el último checkpoint.
+
+Colab gratuito no garantiza disponibilidad de GPU ni una duración fija de sesión. Si no aparece una GPU, espera o vuelve a intentarlo más tarde. No ejecutes el entrenamiento en CPU desde el teléfono.
+
+### Arquitectura v0.6
+
+- 4 capas Transformer.
+- 8 cabezas de atención.
+- Dimensión de embeddings 128.
+- Contexto de 256 tokens.
+- Vocabulario BPE entrenado desde los corpus.
+- Atención causal con SDPA cuando está disponible.
+- Mixed precision FP16 y GradScaler en CUDA.
+- AdamW, clipping de gradiente, warmup y decay coseno.
+- Validación separada de conocimiento y conversación.
+- Checkpoints `best.pt` y `latest.pt`, con estado del optimizador y scaler.
+
+El modelo se inicializa desde pesos aleatorios. No se importan pesos de v0.5 ni de ningún modelo externo.
+
+### Ejecución manual en Colab
+
+Colab ya suele incluir PyTorch y CUDA. Comprueba el acelerador:
+
+```python
+import torch
+print(torch.cuda.is_available())
+print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else "Sin GPU")
 ```
 
-El dataset completo ocupa aproximadamente 135 MB. El script descarga los tres splits, crea archivos de texto para el modelo y un manifiesto de atribución. Si ya existen los archivos descargados, los reutiliza. Para forzar una descarga nueva:
+Después de descargar/preparar los corpus, puedes entrenar:
 
 ```bash
-python scripts/download_conversations_v5.py --force
+python -m arielitoia.training_v6 --steps 2000 --batch-size 4 --eval-every 100 --device cuda
 ```
 
-Fuente: [SFT-General-Spanish-50K](https://huggingface.co/datasets/OysterCoreAI/SFT-General-Spanish-50K), licencia CC BY 4.0. Atribución: autores de SFT-General-Spanish-50K. Es un corpus sintético editorial, no conversaciones reales extraídas de Reddit o X. Revisa la tarjeta del dataset y conserva la atribución si redistribuyes derivados.
-
-El corpus de conocimiento v0.4 también debe estar descargado en data/raw/v4_corpus.jsonl.
-
-### Añadir conversaciones multi-turno (recomendado)
+Para reanudar:
 
 ```bash
-python scripts/download_multiturn_soc_v5.py
+python -m arielitoia.training_v6 --steps 2000 --batch-size 4 --eval-every 100 --device cuda --resume checkpoints/v6/latest.pt
 ```
 
-Este recurso añade hasta 1.181 diálogos multi-turno sintéticos en español. Está publicado bajo CC BY 4.0. Las conversaciones proceden de personajes ficticios y fueron traducidas al español; sirven como complemento de contexto, no como sustituto de conversaciones reales. Si el archivo existe, training_v5.py lo mezcla automáticamente con el split train principal. Fuente y atribución: [SOC-2508-MULTI](https://huggingface.co/datasets/marcodsn/SOC-2508-MULTI).
+El número de pasos es el total objetivo, no una cantidad adicional.
 
-## Preparar el dataset v0.5
+### Datos requeridos
 
-```bash
-python -m arielitoia.training_v5 --prepare-only
-```
+El cuaderno descarga automáticamente:
 
-Revisa data/processed_v5/v5_dataset_report.json. Comprueba especialmente que chat_train y chat_val tengan cientos de miles o millones de objetivos de pérdida y que los splits no estén vacíos.
+- Corpus de conocimiento v0.4 (Project Gutenberg, Wikipedia y Wikisource).
+- SFT-General-Spanish-50K: splits train, validation y test. Solo train se utiliza para entrenamiento.
+- SOC-2508-MULTI: diálogos sintéticos multi-turno opcionales.
 
-## Entrenar
+Los archivos se conservan en Google Drive. Revisa las licencias y atribuciones en los manifiestos descargados. No se incluyen conversaciones privadas ni datos de Reddit/X sin permisos claros.
 
-Primera ejecución recomendada:
+## Versiones anteriores
 
-```bash
-python -m arielitoia.training_v5 --steps 2500 --batch-size 1 --eval-every 100
-```
-
-La arquitectura será más lenta que v0.4, especialmente en Android. Haz una prueba corta primero si el teléfono se calienta o se queda sin memoria:
-
-```bash
-python -m arielitoia.training_v5 --steps 20 --batch-size 1 --eval-every 10
-```
-
-Los checkpoints se guardan en checkpoints/v5/. Se entrena desde pesos aleatorios; no se reutiliza el checkpoint v0.4.
-
-Si Termux se cierra o necesitas continuar más tarde, reanuda desde el último checkpoint guardado (la última evaluación completada):
-
-```bash
-python -m arielitoia.training_v5 --steps 2500 --batch-size 1 --eval-every 100 --resume checkpoints/v5/latest.npz
-```
-
-El checkpoint conserva también los estados del optimizador AdamW. El número de pasos indicado es el total objetivo, no pasos adicionales.
-
-## Evaluación y chat
-
-```bash
-python -m arielitoia.evaluate_v5 --batches 50
-python -m arielitoia.chat_v5
-```
-
-Comandos dentro del chat:
-
-- /guardar texto: añade una nota a la memoria local.
-- /memoria: muestra las notas guardadas.
-- /olvidar: borra la memoria local.
-- /reiniciar: limpia el historial de la sesión.
-- /salir: termina el chat.
-
-La memoria es un archivo local que el programa vuelve a incluir como contexto; no es una memoria neuronal ni un sistema automático de recuperación semántica. El historial de conversación solo dura durante esa sesión.
-
-El evaluador calcula pérdida en el split test reservado. También hay que probar manualmente generación y coherencia: una pérdida menor no demuestra por sí sola que el modelo responda bien.
-
-## Fuentes investigadas y decisión de uso
-
-- SFT-General-Spanish-50K: 50.413 ejemplos declarados, licencia CC BY 4.0; integrado en v0.5.
-- SOC-2508-MULTI: 1.181 diálogos multi-turno sintéticos en español, licencia CC BY 4.0; integración opcional mediante script.
-- Maria Silvia v1: corpus centrado en español cubano, licencia CC0, pero el repositorio solicita aceptar condiciones y compartir datos de cuenta antes de descargar. No se descarga automáticamente; cada usuario debe revisar y aceptar sus condiciones.
-- esCorpiusDialog: corpus multilingüe con millones de estructuras de diálogo y partes de Reddit/foros, pero las partes de foros están deshidratadas: se publican IDs y estructura, no texto ni nombres de usuario. Reconstruir texto exige respetar los términos de cada plataforma.
-- Corpus español de Reddit de 2019: se localizó una colección anunciada con más de dos millones de conversaciones, pero no se confirmó una licencia clara que autorice redistribución y entrenamiento. No se integra hasta verificar derechos.
-- Datos de X/Twitter: muchos conjuntos contienen solo IDs y exigen recuperar publicaciones mediante API y condiciones de la plataforma. No se hará scraping indiscriminado de conversaciones personales.
-
-No se deben incorporar conversaciones privadas, datos personales ni publicaciones cuyo permiso de uso no esté claro.
-
-## Limitaciones
-
-El modelo sigue siendo pequeño comparado con modelos modernos. 4 capas, 8 cabezas y 128 dimensiones son una mejora experimental, no una equivalencia con un LLM grande. El corpus sintético puede contener patrones repetitivos o errores. La arquitectura NumPy de referencia prioriza transparencia y aprendizaje, no velocidad de producción.
-
-## Desarrollo anterior
-
-La rama v0.4 conserva el modelo de 2 capas, 4 cabezas y dimensión 64, con su pipeline y checkpoints separados. La rama main no se modifica.
+- v0.5: implementación educativa NumPy, memoria local y pipeline conversacional.
+- v0.4: Transformer NumPy de 2 capas, 4 cabezas y dimensión 64.
+- `main`: se mantiene separada; no se modifica desde esta rama.
 
 ## Principios
 
-1. Sin pesos preentrenados.
-2. Sin APIs de modelos externos.
-3. Licencias y procedencia documentadas.
-4. Splits de evaluación que no entrenan.
-5. La coherencia se mide con ejemplos nuevos, no solo con pérdida de entrenamiento.
+1. Entrenar desde cero, sin pesos preentrenados.
+2. No depender de APIs de modelos externos.
+3. Respetar licencias y procedencia de los corpus.
+4. Mantener validation y test fuera del entrenamiento.
+5. Medir calidad con preguntas nuevas y revisión de respuestas, no solo con loss.
 
 ## Licencia del código
 
