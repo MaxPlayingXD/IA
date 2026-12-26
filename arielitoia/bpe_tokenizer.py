@@ -18,7 +18,7 @@ SPECIAL_TO_ID = {token: i for i, token in enumerate(SPECIAL_TOKENS)}
 BASE_OFFSET = len(SPECIAL_TOKENS)
 BASE_SIZE = 256
 _SPECIAL_RE = re.compile("(" + "|".join(re.escape(t) for t in SPECIAL_TOKENS[1:]) + ")")
-_CLEAN_SPECIAL_RE = re.compile(r"<\\|(user|assistant|end|unk)\\|>")
+_CLEAN_SPECIAL_RE = re.compile(r"<\|(user|assistant|end|unk)\|>")
 
 
 class BPETokenizer:
