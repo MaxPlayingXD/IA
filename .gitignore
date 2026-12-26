@@ -24,3 +24,9 @@ data/raw/conversations_v5_*.txt
 data/raw/conversations_v5_manifest.json
 data/memory_v5.txt
 data/raw/conversations_v5_multiturn_manifest.json
+
+# ArielitoIA v0.6 generated data and checkpoints
+data/processed_v6/
+data/processed_v6/
+checkpoints/v6/
+tokenizer/v6_bpe.json
